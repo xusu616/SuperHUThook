@@ -1,0 +1,57 @@
+package dev.xvsu.hutwatch
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.Cursor
+import android.net.Uri
+import android.os.Binder
+import android.os.Bundle
+import android.os.Process
+
+/** Target apps can read feature switches and publish their own hook diagnostics. */
+class ModuleStateProvider : ContentProvider() {
+    private val lock = Any()
+
+    override fun onCreate() = true
+
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
+        val context = requireNotNull(context)
+        val caller = Binder.getCallingUid()
+        val packages = context.packageManager.getPackagesForUid(caller).orEmpty()
+        require(caller == Process.myUid() || packages.any { it == HUT || it == SUPER_HUT })
+        val prefs = context.modulePreferences()
+        if (method == "settings") {
+            return Bundle().apply {
+                for (feature in Feature.entries) putBoolean(feature.key, prefs.getBoolean(feature.key, true))
+            }
+        }
+        require(method == "report")
+        val point = requireNotNull(HookPoint.entries.find { it.id == arg })
+        require(point.host in packages) { "只能报告本应用的 Hook 状态" }
+        val values = requireNotNull(extras)
+        val stage = values.getString("stage")
+        require(stage in listOf("installed", "hit", "error"))
+        val now = System.currentTimeMillis()
+        synchronized(lock) {
+            val editor = prefs.edit()
+            when (stage) {
+                "installed" -> editor.putLong("${point.id}.installed", now).remove("${point.id}.error")
+                "hit" -> editor.putLong("${point.id}.hits", prefs.getLong("${point.id}.hits", 0) + 1)
+                    .putLong("${point.id}.lastHit", now)
+                "error" -> editor.putString("${point.id}.error", values.getString("error")?.take(120))
+            }
+            editor.apply()
+        }
+        context.contentResolver.notifyChange(stateUri.buildUpon().appendPath("hooks").build(), null)
+        return Bundle.EMPTY
+    }
+
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+        selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
+    override fun getType(uri: Uri): String? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = throw UnsupportedOperationException()
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int =
+        throw UnsupportedOperationException()
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int =
+        throw UnsupportedOperationException()
+}

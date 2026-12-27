@@ -11,6 +11,7 @@ internal object FlutterHook {
         val node = XposedHelpers.findClassIfExists("io.flutter.view.AccessibilityBridge\$SemanticsNode", loader)
         val channel = XposedHelpers.findClassIfExists("io.flutter.embedding.engine.systemchannels.AccessibilityChannel", loader)
         if (bridge == null || node == null || channel == null) {
+            HookRuntime.error(HookPoint.FLUTTER, ClassNotFoundException())
             hookLog("此 Flutter 版本缺少已适配的语义桥")
             return
         }
@@ -44,12 +45,16 @@ internal object FlutterHook {
                 XposedHelpers.setAdditionalInstanceField(instance, "hutwatch.alerts", it)
             }
             val view = rootViewField.get(instance) as View
-            for (alert in tracker.update(labels)) WarningPanel.show(view, alert)
+            for (alert in tracker.update(labels)) {
+                HookRuntime.hit(HookPoint.FLUTTER)
+                if (HookRuntime.enabled(alert.event)) WarningPanel.show(view, alert)
+            }
         })
 
         // The bridge checks the system setting at attachment and when a service changes.
         // Its enabled callback only requests semantics on this Flutter engine.
         XposedBridge.hookMethod(disabled, afterMethod { call -> enable.invoke(call.thisObject) })
+        HookRuntime.installed(HookPoint.FLUTTER)
         hookLog("SuperHUT 热水语义监听已就绪")
     }
 }

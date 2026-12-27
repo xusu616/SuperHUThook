@@ -5,6 +5,8 @@
     </queries>
     <application android:label="@string/app_name" android:icon="@drawable/ic_monitor"
         android:allowBackup="false" android:theme="@style/AppTheme">
+        <provider android:name=".ModuleStateProvider" android:authorities="dev.xvsu.hutwatch.state"
+            android:exported="true" android:grantUriPermissions="true" />
         <meta-data android:name="xposedmodule" android:value="true" />
         <meta-data android:name="xposeddescription" android:value="智慧工大与 SuperHUT 的功能扩展。当前支持热水启停提醒，并显示最近取得的校园卡余额。" />
         <meta-data android:name="xposedminversion" android:value="82" />

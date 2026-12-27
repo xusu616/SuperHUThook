@@ -1,0 +1,37 @@
+package dev.xvsu.hutwatch
+
+import android.content.Context
+import android.net.Uri
+
+internal val stateUri: Uri = Uri.parse("content://dev.xvsu.hutwatch.state")
+
+internal enum class Feature(val key: String) {
+    START("start_alert"), END("end_alert"), WEEX("weex_fix")
+}
+
+internal enum class HookPoint(val id: String, val host: String, val title: String, val method: String) {
+    WEB("web", HUT, "热水网页", "WebView.loadUrl / postUrl / loadData / restoreState"),
+    RESULT("result", HUT, "启停结果", "WebMessageListener.onPostMessage"),
+    BALANCE("balance", HUT, "学校余额", "GET /homezzdx/openHomePage"),
+    FLUTTER("flutter", SUPER_HUT, "热水语义", "AccessibilityBridge.updateSemantics"),
+    WEEX("weex", HUT, "小程序启动", "WXBridgeManager.restart")
+}
+
+internal fun Context.modulePreferences() = getSharedPreferences("module_state", Context.MODE_PRIVATE)
+
+internal data class HookRecord(
+    val point: HookPoint,
+    val installedAt: Long,
+    val hits: Long,
+    val lastHitAt: Long,
+    val error: String?
+)
+
+internal fun Context.hookRecords(): List<HookRecord> {
+    val prefs = modulePreferences()
+    return HookPoint.entries.map { point ->
+        HookRecord(point, prefs.getLong("${point.id}.installed", 0),
+            prefs.getLong("${point.id}.hits", 0), prefs.getLong("${point.id}.lastHit", 0),
+            prefs.getString("${point.id}.error", null))
+    }
+}

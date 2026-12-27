@@ -10,6 +10,11 @@
     const open = XMLHttpRequest.prototype.open;
     const documentId = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
     let requestId = 0;
+    bridge.onmessage = event => {
+        if (typeof event.data === "string" && event.data.startsWith("query ")) {
+            queryBalance(event.data.slice(6));
+        }
+    };
 
     function responsePath(url) {
         if (!url) return "";
@@ -53,7 +58,6 @@
         if (path === start && result.success !== true) return;
         const id = documentId + "-" + (++requestId);
         bridge.postMessage((path === start ? "start " : "end ") + id);
-        queryBalance(id);
     }
 
     function onXhrFinished() {

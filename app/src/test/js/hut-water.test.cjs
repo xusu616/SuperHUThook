@@ -10,7 +10,7 @@ const start = "/boiling/termcodeOpenValve";
 const end = "/boiling/endUse";
 const success = {success: true, resultData: {result: "000000"}};
 
-function fixture({pageUrl = origin + "/boiling/index", amount = "主钱包余额:￥0.00",
+function fixture({pageUrl = origin + "/boiling/index", amount = "主钱包余额:￥0.00", enabled = true,
     queryStatus = 200, queryPath = "/homezzdx/openHomePage"} = {}) {
     const messages = [], queries = [];
     const document = {
@@ -30,7 +30,12 @@ function fixture({pageUrl = origin + "/boiling/index", amount = "主钱包余额
         }
     }
     const win = {
-        HutWaterMonitor: {postMessage: message => messages.push(message)},
+        HutWaterMonitor: {postMessage: message => {
+            messages.push(message);
+            if (enabled && /^(start|end) /.test(message)) {
+                win.HutWaterMonitor.onmessage({data: "query " + message.split(" ")[1]});
+            }
+        }},
         fetch: request => request,
     };
     const sendBefore = Xhr.prototype.send, fetchBefore = win.fetch;
@@ -96,6 +101,13 @@ test("campus card and other-origin pages keep their original browser functions",
         assert.ok(page.untouched());
         assert.deepEqual(page.messages, []);
     }
+});
+
+test("a disabled alert does not query the balance endpoint", () => {
+    const page = fixture({enabled: false});
+    page.xhr(origin + start, success);
+    assert.deepEqual(page.events(), ["start"]);
+    assert.deepEqual(page.queries, []);
 });
 
 test("fetch preserves the original promise and response body", async () => {

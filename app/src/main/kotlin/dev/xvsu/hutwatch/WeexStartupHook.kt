@@ -17,6 +17,8 @@ internal object WeexStartupHook {
 
         XposedBridge.hookMethod(restart, object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
+                HookRuntime.hit(HookPoint.WEEX)
+                if (!HookRuntime.enabled(Feature.WEEX)) return
                 if (!initStarted.getBoolean(null) || nativeReady.invoke(null) == true) return
                 val instance = param.thisObject
                 val handler = jsHandler.get(instance) as Handler
@@ -31,6 +33,7 @@ internal object WeexStartupHook {
                 }
             }
         })
+        HookRuntime.installed(HookPoint.WEEX)
         hookLog("Weex 启动顺序修复已就绪")
     }
 }
