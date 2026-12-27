@@ -1,8 +1,6 @@
 package dev.xvsu.hutwatch
 
-import android.content.Intent
 import android.content.SharedPreferences
-import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -46,14 +44,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         preferences.registerOnSharedPreferenceChangeListener(listener)
-        for (host in listOf(HUT, SUPER_HUT)) {
-            try {
-                packageManager.getApplicationInfo(host, 0)
-                grantUriPermission(host, stateUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: PackageManager.NameNotFoundException) {
-                // The host may be installed after the module.
-            }
-        }
+        grantHostAccess()
         setContent {
             val dark = isSystemInDarkTheme()
             val config = remember(dark) {

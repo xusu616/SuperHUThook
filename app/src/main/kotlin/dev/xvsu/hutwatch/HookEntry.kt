@@ -26,7 +26,7 @@ class HookEntry : IXposedHookLoadPackage, IXposedHookZygoteInit {
         val superProcess = param.packageName == SUPER_HUT && param.processName == SUPER_HUT
         if (!hutProcess && !superProcess) return
         XposedHelpers.findAndHookMethod(Application::class.java, "attach", Context::class.java, afterMethod { call ->
-            HookRuntime.initialize(call.args[0] as Context)
+            HookRuntime.initialize(call.thisObject as Application)
             installHooks(param)
         })
     }

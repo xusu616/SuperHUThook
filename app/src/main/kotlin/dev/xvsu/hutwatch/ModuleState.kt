@@ -1,6 +1,8 @@
 package dev.xvsu.hutwatch
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 
 internal val stateUri: Uri = Uri.parse("content://dev.xvsu.hutwatch.state")
@@ -18,6 +20,18 @@ internal enum class HookPoint(val id: String, val host: String, val title: Strin
 }
 
 internal fun Context.modulePreferences() = getSharedPreferences("module_state", Context.MODE_PRIVATE)
+
+/** A URI grant also makes this provider visible to Android 11+ host packages. */
+internal fun Context.grantHostAccess() {
+    for (host in listOf(HUT, SUPER_HUT)) {
+        try {
+            packageManager.getApplicationInfo(host, 0)
+            grantUriPermission(host, stateUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: PackageManager.NameNotFoundException) {
+            // The host can be installed after the module.
+        }
+    }
+}
 
 internal data class HookRecord(
     val point: HookPoint,
