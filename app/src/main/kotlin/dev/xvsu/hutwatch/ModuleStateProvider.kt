@@ -25,6 +25,17 @@ class ModuleStateProvider : ContentProvider() {
                 for (feature in Feature.entries) putBoolean(feature.key, prefs.getBoolean(feature.key, true))
             }
         }
+        if (method == "device_code" || method == "save_device_code") {
+            require(caller == Process.myUid() || HUT in packages) { "设备码配置仅供智慧工大使用" }
+            if (method == "device_code") return Bundle().apply {
+                putString(DEVICE_CODE, prefs.getString(DEVICE_CODE, ""))
+            }
+            val value = requireNotNull(extras?.getString(DEVICE_CODE))
+            require(isValidDeviceCode(value)) { "设备码必须为空或六位数字" }
+            val saved = synchronized(lock) { prefs.edit().putString(DEVICE_CODE, value).commit() }
+            if (saved) context.contentResolver.notifyChange(deviceCodeUri, null)
+            return Bundle().apply { putBoolean("saved", saved) }
+        }
         if (method == "card_layout" || method == "save_card_layout") {
             require(caller == Process.myUid() || HUT in packages) { "余额卡片布局仅供智慧工大使用" }
             if (method == "card_layout") {

@@ -20,6 +20,7 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.inputmethod.InputMethodManager
 import android.widget.ImageButton
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -48,7 +49,7 @@ internal class BalanceCard(private val anchor: View, private val onClose: () -> 
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
     }
     private val amount = context.label("正在查询…", 28, primary, bold = true)
-    private val status = context.label("来自智慧工大校园卡服务", 13, secondary)
+    private val status = context.label("", 13, secondary)
     private val bubble = context.label("查询中…", 16, primary, bold = true).apply {
         gravity = Gravity.CENTER
         setPadding(context.dp(16), context.dp(12), context.dp(16), context.dp(12))
@@ -57,6 +58,9 @@ internal class BalanceCard(private val anchor: View, private val onClose: () -> 
         setOnClickListener { geometry = geometry.copy(collapsed = false); render(); save() }
     }
     private val edit = action("编辑", Icon.EDIT) { editing = !editing; render(); if (!editing) save() }
+    private val deviceCode = SavedDeviceCodeField(context, primary, secondary, container) { focus ->
+        inputFocus(focus)
+    }
     private val card: LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         background = panel(surfaceColor, context.dp(24).toFloat())
@@ -67,6 +71,7 @@ internal class BalanceCard(private val anchor: View, private val onClose: () -> 
             addView(title, LinearLayout.LayoutParams(0, -2, 1f))
             addView(edit, LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
             addView(action("缩小", Icon.MINIMIZE) {
+                deviceCode.finishEditing()
                 editing = false
                 geometry = geometry.copy(collapsed = true)
                 render()
@@ -79,6 +84,8 @@ internal class BalanceCard(private val anchor: View, private val onClose: () -> 
         addView(amount)
         space(6)
         addView(status, LinearLayout.LayoutParams(-1, -2))
+        space(16)
+        addView(deviceCode, LinearLayout.LayoutParams(-1, -2))
     }
     private val resize = context.label("↘", 22, primary).apply {
         gravity = Gravity.CENTER
@@ -137,7 +144,18 @@ internal class BalanceCard(private val anchor: View, private val onClose: () -> 
             frame.left + bounds.x - windowOffsetX, frame.top + bounds.y - windowOffsetY)
     }
 
-    fun hide() = popup.dismiss()
+    fun hide() {
+        deviceCode.finishEditing()
+        popup.dismiss()
+    }
+
+    private fun inputFocus(focus: Boolean) {
+        if (!focus) context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(root.windowToken, 0)
+        popup.isFocusable = focus
+        popup.inputMethodMode = if (focus) PopupWindow.INPUT_METHOD_NEEDED else PopupWindow.INPUT_METHOD_NOT_NEEDED
+        if (Build.VERSION.SDK_INT >= 29) popup.setTouchModal(false)
+        if (popup.isShowing) popup.update()
+    }
 
     fun beginVisit() {
         editing = false
@@ -155,7 +173,7 @@ internal class BalanceCard(private val anchor: View, private val onClose: () -> 
                 amount.text = "¥${result.amount}"
                 bubble.text = "¥${result.amount}"
                 bubble.contentDescription = "校园卡余额 ¥${result.amount}，点按展开，拖动调整位置"
-                status.text = lastEvent?.instruction ?: "来自智慧工大校园卡服务"
+                status.text = lastEvent?.instruction.orEmpty()
             }
             HutBalanceResult.LoginRequired -> {
                 amount.text = "登录已失效"
@@ -190,6 +208,7 @@ internal class BalanceCard(private val anchor: View, private val onClose: () -> 
     }
 
     private fun render() {
+        status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
         anchor.getWindowVisibleDisplayFrame(frame)
         if (frame.width() <= 0 || frame.height() <= 0) return
         if (Build.VERSION.SDK_INT < 29) {
