@@ -1,117 +1,170 @@
 package dev.xvsu.hutwatch
 
-import android.app.Activity
+import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.graphics.Typeface
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
-import android.view.WindowInsets
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
+import dev.nuke.ui.NukeDivider
+import dev.nuke.ui.NukePageScaffold
+import dev.nuke.ui.NukePreferenceRow
+import dev.nuke.ui.NukeSettingGroup
+import dev.nuke.ui.NukeStatusPill
+import dev.nuke.ui.NukeSwitch
+import dev.nuke.ui.NukeText
+import dev.nuke.ui.NukeTheme
+import dev.nuke.ui.NukeThemeConfig
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-class MainActivity : Activity() {
-    private lateinit var content: LinearLayout
-    private val versions = mutableMapOf<String, TextView>()
+class MainActivity : ComponentActivity() {
+    private var revision by mutableIntStateOf(0)
+    private val preferences by lazy { modulePreferences() }
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(Ink.ground)
-            isFillViewport = true
-            isVerticalScrollBarEnabled = false
-        }
-        content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            pad(22, 24)
-        }
-        scroll.setOnApplyWindowInsetsListener { v, insets ->
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        enableEdgeToEdge()
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        for (host in listOf(HUT, SUPER_HUT)) {
+            try {
+                packageManager.getApplicationInfo(host, 0)
+                grantUriPermission(host, stateUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: PackageManager.NameNotFoundException) {
+                // The host may be installed after the module.
             }
-            insets
         }
-        if (android.os.Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
-        scroll.addView(content)
-        setContentView(scroll)
-
-        content.addView(HazardStripe(this), -1, dp(7))
-        content.space(26)
-        content.addView(label(getString(R.string.app_name), 40, Ink.text, bold = true))
-        content.space(9)
-        content.addView(label("适用于智慧工大与 SuperHUT 的 LSPosed 模块", 15, Ink.muted))
-        content.space(30)
-
-        val targets = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = panel(Ink.panel, Ink.line)
-            pad(16, 16)
-        }
-        targets.addView(label("模块作用域", 19, Ink.text, bold = true))
-        targets.space(16)
-        targets.rule()
-        addTarget(targets, "智慧工大", HUT)
-        targets.rule()
-        addTarget(targets, "SuperHUT", SUPER_HUT)
-        content.addView(targets)
-        content.space(12)
-        content.addView(label("在 LSPosed 中启用模块并勾选这两个应用，然后重新打开目标应用。", 14, Ink.muted))
-        content.space(28)
-        content.addView(label("热水启停提醒", 20, Ink.text, bold = true))
-        content.space(8)
-        content.addView(label("使用示例余额，预览不会操作热水设备。", 14, Ink.muted))
-        content.space(14)
-
-        val actions = LinearLayout(this)
-        for (event in ShowerEvent.entries) {
-            val primary = event == ShowerEvent.START
-            if (!primary) actions.addView(View(this), dp(10), 1)
-            val button = Button(this).apply {
-                text = if (primary) "预览开启" else "预览关闭"
-                textSize = 16f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(if (primary) Ink.ground else Ink.bright)
-                background = android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(0x44666666),
-                    panel(if (primary) Ink.bright else Ink.panel, Ink.bright), null)
-                setOnClickListener { WarningPanel.show(it, Alert(event, "12.80"), preview = true) }
+        setContent {
+            val dark = isSystemInDarkTheme()
+            val config = remember(dark) {
+                NukeThemeConfig(darkTheme = dark, accent = Color(0xFF91B451),
+                    hapticsEnabled = true, immediatePressFeedback = true)
             }
-            actions.addView(button, LinearLayout.LayoutParams(0, -2, 1f))
+            NukeTheme(config = config) { SettingsPage(revision) }
         }
-        content.addView(actions)
     }
 
-    private fun addTarget(parent: LinearLayout, name: String, pkg: String) {
-        val row = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            pad(0, 12)
+    @Composable
+    private fun SettingsPage(version: Int) {
+        val records = remember(version) { hookRecords() }
+        val switches = remember(version) {
+            Feature.entries.associateWith { preferences.getBoolean(it.key, true) }
         }
-        val identity = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(label(name, 18, Ink.text, bold = true))
-            space(4)
-            addView(label(pkg, 12, Ink.muted, mono = true))
+        NukePageScaffold(
+            title = getString(R.string.app_name),
+            onBack = { finish() },
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 28.dp)
+        ) {
+            item(key = "alerts") {
+                NukeSettingGroup(title = "热水提醒") {
+                    FeatureSwitch("开启热水时提醒", "设备开启成功后显示校园卡余额", Feature.START, switches.getValue(Feature.START))
+                    NukeDivider()
+                    FeatureSwitch("关闭热水时提醒", "设备关闭成功后显示校园卡余额", Feature.END, switches.getValue(Feature.END))
+                }
+            }
+            item(key = "startup") {
+                NukeSettingGroup(title = "智慧工大") {
+                    FeatureSwitch("修复小程序启动", "调整原生库加载与重置顺序", Feature.WEEX, switches.getValue(Feature.WEEX))
+                }
+            }
+            for ((host, name) in listOf(HUT to "智慧工大", SUPER_HUT to "SuperHUT")) {
+                item(key = "hooks-$host") {
+                    NukeSettingGroup(title = "$name · Hook 检测") {
+                        records.filter { it.point.host == host }.forEachIndexed { index, record ->
+                            if (index > 0) NukeDivider()
+                            HookRow(record)
+                        }
+                    }
+                }
+            }
+            item(key = "diagnostic-help") {
+                NukeText(
+                    text = "在 LSPosed 中启用模块后，重新打开目标应用。检测记录由目标进程回报，次数累计保存。",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    color = NukeTheme.colors.textSecondary, fontSize = 12, lineHeight = 19
+                )
+            }
         }
-        row.addView(identity, LinearLayout.LayoutParams(0, -2, 1f))
-        val version = label("", 13, Ink.bright, mono = true)
-        versions[pkg] = version
-        row.addView(version)
-        parent.addView(row)
+    }
+
+    @Composable
+    private fun FeatureSwitch(title: String, description: String, feature: Feature, checked: Boolean) {
+        NukePreferenceRow(
+            title = title,
+            description = description,
+            onClick = {},
+            trailing = {
+                NukeSwitch(
+                    checked = checked,
+                    modifier = Modifier.semantics {
+                        role = Role.Switch
+                        toggleableState = ToggleableState(checked)
+                        contentDescription = title
+                    },
+                    onCheckedChange = { checked ->
+                        preferences.edit().putBoolean(feature.key, checked).apply()
+                        contentResolver.notifyChange(stateUri.buildUpon().appendPath("settings").build(), null)
+                    }
+                )
+            }
+        )
+    }
+
+    @Composable
+    private fun HookRow(record: HookRecord) {
+        val colors = NukeTheme.colors
+        val state = when {
+            record.error != null -> "适配失败"
+            record.hits > 0 -> "已触发 ${record.hits}"
+            record.installedAt > 0 -> "已挂钩"
+            else -> "待检测"
+        }
+        val detail = when {
+            record.error != null -> record.error
+            record.lastHitAt > 0 -> "最近触发 ${formatTime(record.lastHitAt)}"
+            record.installedAt > 0 -> "最近加载 ${formatTime(record.installedAt)}"
+            else -> "等待目标应用回报"
+        }
+        NukePreferenceRow(
+            title = record.point.title,
+            description = "${record.point.method}\n$detail",
+            trailing = {
+                NukeStatusPill(text = state,
+                    color = if (record.installedAt > 0 && record.error == null) Color(0xFF91B451) else colors.textSecondary)
+            }
+        )
     }
 
     override fun onResume() {
         super.onResume()
-        for ((pkg, view) in versions) {
-            view.text = try {
-                @Suppress("DEPRECATION")
-                val version = packageManager.getPackageInfo(pkg, 0).versionName
-                version?.let { "v$it" } ?: "已安装"
-            } catch (_: PackageManager.NameNotFoundException) {
-                "未安装"
-            }
-        }
+        revision++
+    }
+
+    override fun onDestroy() {
+        preferences.unregisterOnSharedPreferenceChangeListener(listener)
+        super.onDestroy()
     }
 }
+
+private fun formatTime(time: Long): String =
+    SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()).format(Date(time))

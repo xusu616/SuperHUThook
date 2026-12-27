@@ -8,7 +8,9 @@ SuperHUThook 是用 Kotlin 编写的 LSPosed 模块，为智慧工大与 SuperHU
 
 ## 安装
 
-安装模块 APK，在 LSPosed 中启用「SuperHUThook」，勾选下表中的应用，退出并重新启动所选应用。在模块首页的「热水启停提醒」中可以用示例余额预览两种提醒。
+安装模块 APK，在 LSPosed 中启用「SuperHUThook」，勾选下表中的应用，退出并重新启动所选应用。首页的「开启热水时提醒」「关闭热水时提醒」和「修复小程序启动」使用独立开关，修改会同步到已启动的宿主进程。
+
+首页复用 ChaoxingHook1 的 `dev.nuke.ui` 本地组件库，包括 `NukePageScaffold`、`NukeSettingGroup`、`NukePreferenceRow` 和 `NukeSwitch`。Hook 检测按宿主展示方法、最近加载时间、相关事件累计次数和最近触发时间，数据由实际宿主回报。
 
 | 应用与分析版本 | 推荐作用域 | 触发依据 |
 | --- | --- | --- |
@@ -25,7 +27,7 @@ SuperHUT 的余额查询和设备操作位于 Dart 层。模块在本应用的 F
 
 ## 构建与检查
 
-使用 JDK 17 和 Android SDK 36。Windows 下运行：
+使用 JDK 21 和 Android SDK 37，支持 Android 9 起。项目包含 `app/libs/nuke-release.aar`，构建使用 Kotlin 2.4.10 和 Compose。Windows 下运行：
 
 ```powershell
 .\gradlew.bat assembleDebug testDebugUnitTest lintDebug

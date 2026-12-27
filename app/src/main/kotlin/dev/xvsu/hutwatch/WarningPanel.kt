@@ -20,10 +20,10 @@ import java.lang.ref.WeakReference
 internal object WarningPanel {
     private var current = WeakReference<PopupWindow>(null)
 
-    fun show(anchor: View, alert: Alert, preview: Boolean = false, queryingBalance: Boolean = false): TextView? {
+    fun show(anchor: View, alert: Alert, queryingBalance: Boolean = false): TextView? {
         current.get()?.dismiss()
         val context = anchor.context
-        val title = (if (preview) "预览 · " else "") + alert.event.title
+        val title = alert.event.title
         val balance = if (queryingBalance) "正在查询校园卡余额…" else balanceText(alert.balance)
         if (!anchor.isAttachedToWindow || !anchor.isShown) {
             Toast.makeText(context, "$title · $balance", Toast.LENGTH_LONG).show()
