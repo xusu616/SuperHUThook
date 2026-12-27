@@ -19,6 +19,10 @@ SuperHUThook 是用 Kotlin 编写的 LSPosed 模块，为智慧工大与 SuperHU
 
 SuperHUT 的余额查询和设备操作位于 Dart 层。模块在本应用的 Flutter 引擎中请求界面语义数据，在 Android 端观察已更新的 `AccessibilityBridge`。它根据成功提示节点的出现和消失去重。打开页面发现已有设备运行、查询余额、操作失败均不会触发启停提醒。[上游热水页面逻辑](https://github.com/cc2562/superhut/blob/672c5e23415a3e4fdffdbdc70794772e0e98cd28/lib/pages/water/logic.dart)
 
+## 小程序启动修复
+
+智慧工大内置的 Weex SDK 把原生库加载任务投递到 JS 线程后，可能在主线程提前调用原生重置。模块在初始化已开始、原生库尚未就绪时，将重置操作排到同一 JS 队列中，保留 SDK 后续的框架初始化顺序。此修复针对日志中的 `nativeResetWXBridge` 调用时序，真实冷启动效果还需复测。
+
 ## 构建与检查
 
 使用 JDK 17 和 Android SDK 36。Windows 下运行：

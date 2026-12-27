@@ -20,6 +20,9 @@ class HookEntry : IXposedHookLoadPackage, IXposedHookZygoteInit {
     override fun handleLoadPackage(param: XC_LoadPackage.LoadPackageParam) {
         when (param.packageName) {
             HUT -> {
+                if (param.processName.startsWith("$HUT:unimp")) {
+                    WeexStartupHook.install(param.classLoader)
+                }
                 val script = ZipFile(modulePath).use { apk ->
                     apk.getInputStream(apk.getEntry("assets/hut-water.js")).bufferedReader().use { it.readText() }
                 }
