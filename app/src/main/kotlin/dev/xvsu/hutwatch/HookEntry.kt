@@ -39,10 +39,13 @@ class HookEntry : IXposedHookLoadPackage, IXposedHookZygoteInit {
                 if (param.processName.startsWith("$HUT:unimp")) {
                     install(HookPoint.WEEX) { WeexStartupHook.install(param.classLoader) }
                 }
-                val script = ZipFile(modulePath).use { apk ->
-                    apk.getInputStream(apk.getEntry("assets/hut-water.js")).bufferedReader().use { it.readText() }
+                ZipFile(modulePath).use { apk ->
+                    fun asset(name: String) = apk.getInputStream(apk.getEntry("assets/$name")).bufferedReader().use { it.readText() }
+                    install(HookPoint.APPEARANCE) {
+                        HutAppearance(application, asset("hut-appearance.js"), param.classLoader).install()
+                    }
+                    install(HookPoint.WEB) { HutWebHook.install(asset("hut-water.js"), param.classLoader, application) }
                 }
-                install(HookPoint.WEB) { HutWebHook.install(script, param.classLoader, application) }
             }
             SUPER_HUT -> install(HookPoint.FLUTTER) { FlutterHook.install(param.classLoader) }
         }

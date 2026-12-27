@@ -1,0 +1,113 @@
+function hutAppearance(mode) {
+    if (window !== window.top) return;
+    const school = /^https?:$/.test(location.protocol) && /(^|\.)hut\.edu\.cn$/i.test(location.hostname);
+    const localUniPage = location.pathname.endsWith("/__uniappview.html") &&
+        (location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1");
+    if (!school && !localUniPage) return;
+    const key = Symbol.for("dev.xvsu.hutwatch.appearance");
+    if (window[key]?.mode === mode && window[key].style.isConnected) return;
+    window[key]?.stop();
+    if (!mode) return;
+    if (!document.documentElement) {
+        document.addEventListener("DOMContentLoaded", () => hutAppearance(mode), {once: true});
+        return;
+    }
+
+    const mark = "data-hutwatch-tone";
+    const style = document.createElement("style");
+    style.textContent = `[${mark}~="paper"] { background-color: transparent !important }
+        [${mark}~="ink"] { color: white !important }`;
+    (document.head || document.documentElement).appendChild(style);
+    const pending = new Set();
+    let frame = 0;
+    let paint = new WeakMap();
+
+    function channels(color) {
+        const match = /^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(color);
+        if (!match) return null;
+        const rgb = match.slice(1, 4).map(Number);
+        return {low: Math.min(...rgb), high: Math.max(...rgb), alpha: Number(match[4] ?? 1)};
+    }
+
+    function fillsPage(el) {
+        if (el.matches("html,body,#app,uni-page,uni-page-wrapper,uni-page-body")) return true;
+        if (localUniPage && el.matches(".m-calendar") && el.querySelector(".calendar_body")) return true;
+        if (el.closest("table,[role=grid],[class*=calendar i],[class*=schedule i],[class*=timetable i]")) return false;
+        const rect = el.getBoundingClientRect();
+        const width = document.documentElement.clientWidth;
+        // The service tab creates new full-width sections while refreshing its scroll view.
+        if (localUniPage && el.closest(".main-box-service") && el.matches("uni-view,div") &&
+            rect.width >= width * .9) return true;
+        return rect.width >= width * .95 &&
+            rect.height >= document.documentElement.clientHeight * .65;
+    }
+
+    function darkCanvas(el) {
+        for (let node = el; node; node = node.parentElement) {
+            const entry = paint.get(node);
+            if (!entry) continue;
+            if (entry.paper) return true;
+            if (entry.opaque) return entry.dark;
+        }
+        return true;
+    }
+
+    function update() {
+        frame = 0;
+        const elements = new Set();
+        for (const tree of pending) {
+            if (!tree.isConnected) continue;
+            elements.add(tree);
+            for (const child of tree.querySelectorAll("*")) elements.add(child);
+        }
+        pending.clear();
+        for (const el of elements) el.removeAttribute(mark);
+        const changes = [];
+        for (const el of elements) {
+            if (!(el instanceof HTMLElement) || el.matches("script,style,img,video,canvas,iframe")) continue;
+            const css = getComputedStyle(el);
+            const bg = channels(css.backgroundColor);
+            const ink = mode === 2 && channels(css.color);
+            const opaque = bg && bg.alpha >= .88;
+            const paper = opaque && bg.low >= 230 && bg.high - bg.low <= 16 &&
+                css.backgroundImage === "none" && fillsPage(el);
+            paint.set(el, {paper, opaque, dark: opaque && bg.high < 96});
+            const drawsText = el.matches("input, textarea, select") ||
+                Array.from(el.childNodes).some(node => node.nodeType === 3 && node.textContent.trim());
+            changes.push([el, drawsText && ink && ink.alpha > 0 && ink.high < 192 && ink.high - ink.low <= 40]);
+        }
+        for (const [el, ink] of changes) {
+            const marks = [paint.get(el).paper && "paper", ink && darkCanvas(el) && "ink"].filter(Boolean);
+            if (marks.length) el.setAttribute(mark, marks.join(" "));
+        }
+    }
+
+    pending.add(document.documentElement);
+    update();
+    const observer = new MutationObserver(records => {
+        for (const record of records) {
+            if (record.type === "attributes") {
+                pending.add(record.target);
+            } else if (record.type === "characterData") {
+                if (record.target.parentElement) pending.add(record.target.parentElement);
+            } else {
+                for (const node of record.addedNodes) {
+                    if (node instanceof HTMLElement) pending.add(node);
+                    else if (node.nodeType === 3 && record.target instanceof HTMLElement) pending.add(record.target);
+                }
+            }
+        }
+        if (pending.size && !frame) frame = requestAnimationFrame(update);
+    });
+    observer.observe(document.documentElement, {
+        subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style"]
+    });
+    window[key] = {mode, style, stop() {
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+        style.remove();
+        paint = new WeakMap();
+        for (const el of document.querySelectorAll("[" + mark + "]")) el.removeAttribute(mark);
+        delete window[key];
+    }};
+}

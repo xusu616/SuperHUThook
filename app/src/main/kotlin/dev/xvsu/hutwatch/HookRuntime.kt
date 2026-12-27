@@ -15,6 +15,12 @@ internal object HookRuntime {
     private val installedPoints = CopyOnWriteArraySet<HookPoint>()
     private var observing = false
     @Volatile private var settings: Bundle? = null
+    private var appearanceChanged: ((Bundle?) -> Unit)? = null
+
+    fun observeAppearance(listener: (Bundle?) -> Unit) {
+        appearanceChanged = listener
+        listener(settings)
+    }
 
     fun initialize(host: Application) {
         context = host
@@ -51,6 +57,7 @@ internal object HookRuntime {
         try {
             settings = context.contentResolver.call(stateUri, "settings", null, null)
             settings?.getString(LOG_LEVEL)?.let { ModuleLogger.level = ModuleLogLevel.valueOf(it) }
+            appearanceChanged?.invoke(settings)
         } catch (error: IllegalArgumentException) {
             unavailable(error)
         } catch (error: SecurityException) {
@@ -60,6 +67,7 @@ internal object HookRuntime {
 
     private fun unavailable(error: RuntimeException) {
         settings = null
+        appearanceChanged?.invoke(null)
         hookLog("无法读取模块开关，请检查应用隐藏设置。原因 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
     }
 

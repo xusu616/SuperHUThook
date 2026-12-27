@@ -7,6 +7,9 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.Process
+import android.os.ParcelFileDescriptor
+import java.io.File
+import java.io.FileNotFoundException
 
 /** Target apps can read feature switches and publish their own hook diagnostics. */
 class ModuleStateProvider : ContentProvider() {
@@ -24,6 +27,11 @@ class ModuleStateProvider : ContentProvider() {
             return Bundle().apply {
                 for (feature in Feature.entries) putBoolean(feature.key, prefs.getBoolean(feature.key, feature.defaultEnabled))
                 putString(LOG_LEVEL, prefs.getString(LOG_LEVEL, ModuleLogLevel.INFO.name))
+                if (caller == Process.myUid() || HUT in packages) {
+                    putString(WALLPAPER, prefs.getString(WALLPAPER, null))
+                    putInt(WALLPAPER_OPACITY, prefs.getInt(WALLPAPER_OPACITY, DEFAULT_OPACITY))
+                    putInt(WALLPAPER_NIGHT_SCRIM, prefs.getInt(WALLPAPER_NIGHT_SCRIM, DEFAULT_NIGHT_SCRIM))
+                }
             }
         }
         if (method == "device_code" || method == "save_device_code") {
@@ -80,6 +88,16 @@ class ModuleStateProvider : ContentProvider() {
         }
         context.contentResolver.notifyChange(stateUri.buildUpon().appendPath("hooks").build(), null)
         return Bundle.EMPTY
+    }
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        val app = requireNotNull(context)
+        val caller = Binder.getCallingUid()
+        if (caller != Process.myUid() && HUT !in app.packageManager.getPackagesForUid(caller).orEmpty())
+            throw SecurityException("背景图片仅供智慧工大使用")
+        val name = app.modulePreferences().getString(WALLPAPER, null)
+        if (mode != "r" || name == null || uri != wallpaperUri(name)) throw FileNotFoundException()
+        return ParcelFileDescriptor.open(File(app.wallpaperDirectory(), name), ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?,

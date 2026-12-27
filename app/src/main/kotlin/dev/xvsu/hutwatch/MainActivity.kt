@@ -5,6 +5,9 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.LinearEasing
@@ -129,9 +132,15 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun SettingsPage(version: Int, openDetails: (String) -> Unit) {
+        val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+            if (uri != null) WallpaperStore.replace(this, uri)
+        }
         val switches = remember(version) {
             Feature.entries.associateWith { preferences.getBoolean(it.key, it.defaultEnabled) }
         }
+        val hasWallpaper = preferences.contains(WALLPAPER)
+        val opacity = preferences.getInt(WALLPAPER_OPACITY, DEFAULT_OPACITY)
+        val nightScrim = preferences.getInt(WALLPAPER_NIGHT_SCRIM, DEFAULT_NIGHT_SCRIM)
         NukePageScaffold(
             title = getString(R.string.app_name),
             onBack = { finish() },
@@ -152,10 +161,29 @@ class MainActivity : ComponentActivity() {
                     FeatureSwitch("小程序启动优化", "原生库就绪后再重置 Weex，关闭后使用智慧工大原有的启动顺序",
                         Feature.WEEX, switches.getValue(Feature.WEEX))
                     NukeDivider()
+                    FeatureSwitch("关闭服务中心手势刷新", "保留列表滑动，停用服务中心边缘上拉及下拉刷新",
+                        Feature.DISABLE_SERVICE_REFRESH, switches.getValue(Feature.DISABLE_SERVICE_REFRESH))
+                    NukeDivider()
                     DeviceCodePreference(version)
                     NukeDivider()
                     FeatureSwitch("自动填入设备码", "进入热水首页时填入已保存的六码，默认关闭",
                         Feature.AUTO_DEVICE_CODE, switches.getValue(Feature.AUTO_DEVICE_CODE))
+                }
+            }
+            item(key = "hut-appearance") {
+                NukeSettingGroup(title = "智慧工大外观") {
+                    FeatureSwitch("夜间模式兼容", "跟随系统，夜间使用白色文字和暗色背景",
+                        Feature.HUT_NIGHT, switches.getValue(Feature.HUT_NIGHT))
+                    NukeDivider()
+                    WallpaperPreference(
+                        hasImage = hasWallpaper, opacity = opacity, nightEnabled = switches.getValue(Feature.HUT_NIGHT),
+                        nightScrim = nightScrim,
+                        pick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                        remove = { WallpaperStore.replace(this@MainActivity, null) },
+                        savePercent = { key, percent ->
+                            preferences.edit().putInt(key, percent).apply()
+                            notifySettingsChanged()
+                        })
                 }
             }
             for ((route, title, description) in listOf(
