@@ -149,7 +149,8 @@ class MainActivity : ComponentActivity() {
                     FeatureSwitch("显示校园卡余额", "热水页显示可编辑的余额浮层，进出时刷新",
                         Feature.HUT_BALANCE, switches.getValue(Feature.HUT_BALANCE))
                     NukeDivider()
-                    FeatureSwitch("修复小程序启动", "调整原生库加载与重置顺序", Feature.WEEX, switches.getValue(Feature.WEEX))
+                    FeatureSwitch("小程序启动优化", "原生库就绪后再重置 Weex，关闭后使用智慧工大原有的启动顺序",
+                        Feature.WEEX, switches.getValue(Feature.WEEX))
                     NukeDivider()
                     DeviceCodePreference(version)
                     NukeDivider()
