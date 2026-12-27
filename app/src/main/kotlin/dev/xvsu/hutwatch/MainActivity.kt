@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.LinearEasing
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
     private var revision by mutableIntStateOf(0)
     private val preferences by lazy { modulePreferences() }
     private val deviceCodes by lazy { DeviceCodeStore(this) }
+    private val backGesture by lazy { BackGesturePreferences(getPreferences(MODE_PRIVATE)) }
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == LOG_LEVEL) updateLogLevel()
         revision++
@@ -80,14 +82,13 @@ class MainActivity : ComponentActivity() {
                 NukeThemeConfig(darkTheme = dark, accent = Color(0xFF91B451),
                     hapticsEnabled = true, immediatePressFeedback = true)
             }
-            NukeTheme(config = config) { ModulePages(revision) }
+            NukeTheme(config = config) { ModulePages() }
         }
     }
 
     @Composable
-    private fun ModulePages(version: Int) {
+    private fun ModulePages() {
         val nav = rememberNavController()
-        val records = remember(version) { hookRecords() }
         fun backToSettings() {
             nav.popBackStack("settings", false)
         }
@@ -95,13 +96,15 @@ class MainActivity : ComponentActivity() {
             enterTransition = { pageSlideIn(1) },
             exitTransition = { pageSlideOut(1) },
             popEnterTransition = {
-                slideInHorizontally(tween(160, easing = LinearEasing)) { -it / 4 }
+                slideInHorizontally(tween(160, easing = LinearEasing)) { width ->
+                    if (backGesture.enabled) backGesture.backgroundStartX(width) else -width / 4
+                }
             },
             popExitTransition = {
                 slideOutHorizontally(tween(160, easing = LinearEasing)) { it }
             }) {
             composable("settings") {
-                SettingsPage(version) { route -> nav.navigate(route) { launchSingleTop = true } }
+                SettingsPage(revision) { route -> nav.navigate(route) { launchSingleTop = true } }
             }
             composable("hooks/{host}/{category}") { page ->
                 val host = when (page.arguments?.getString("host")) {
@@ -109,12 +112,19 @@ class MainActivity : ComponentActivity() {
                     "super" -> SUPER_HUT
                     else -> error("未知的 Hook 宿主路由")
                 }
-                HookDetailsPage(records, host, requireNotNull(page.arguments?.getString("category")), ::backToSettings)
+                DetailDestination(host, requireNotNull(page.arguments?.getString("category")), ::backToSettings)
             }
             composable("results/{category}") { page ->
-                HookDetailsPage(records, null, requireNotNull(page.arguments?.getString("category")), ::backToSettings)
+                DetailDestination(null, requireNotNull(page.arguments?.getString("category")), ::backToSettings)
             }
         }
+    }
+
+    @Composable
+    private fun DetailDestination(host: String?, initialCategory: String, onBack: () -> Unit) {
+        HookDetailsPage(remember(revision) { hookRecords() }, host, initialCategory, onBack)
+        // With previews enabled NavHost owns progress, cancellation and the final pop.
+        BackHandler(enabled = !backGesture.enabled, onBack = onBack)
     }
 
     @Composable
@@ -162,6 +172,9 @@ class MainActivity : ComponentActivity() {
             }
             item(key = "logging") {
                 NukeSettingGroup(title = "日志") { LogLevelPreference(version) }
+            }
+            item(key = "back-gesture") {
+                BackGesturePreferenceGroup(backGesture)
             }
             item(key = "diagnostic-help") {
                 NukeText(

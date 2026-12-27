@@ -16,7 +16,7 @@
         <meta-data android:name="xposeddescription" android:value="智慧工大与 SuperHUT 的功能扩展。当前支持热水启停提醒，并显示最近取得的校园卡余额。" />
         <meta-data android:name="xposedminversion" android:value="82" />
         <meta-data android:name="xposedscope" android:resource="@array/target_packages" />
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true" android:enableOnBackInvokedCallback="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
