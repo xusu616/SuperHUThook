@@ -48,35 +48,3 @@ internal class FlutterAlerts {
     }
 }
 
-internal data class BalanceUpdate(val amount: String?, val entering: Boolean)
-
-/** Wait for the hot-water route's title and status, then track that visit's balance. */
-internal class FlutterBalanceTracker {
-    var visible = false
-        private set
-    private var lastAmount: String? = null
-
-    fun update(labels: Iterable<String>): BalanceUpdate? {
-        var hasTitle = false
-        var hasStatus = false
-        for (label in labels) {
-            for (line in label.lineSequence()) {
-                when (line.trim()) {
-                    "洗澡热水" -> hasTitle = true
-                    "正在使用热水", "未开启热水" -> hasStatus = true
-                }
-            }
-        }
-        if (!hasTitle || !hasStatus) {
-            visible = false
-            lastAmount = null
-            return null
-        }
-        val entering = !visible
-        val amount = findCampusBalance(labels)
-        visible = true
-        if (!entering && amount == lastAmount) return null
-        lastAmount = amount
-        return BalanceUpdate(amount, entering)
-    }
-}

@@ -12,8 +12,6 @@ SuperHUThook 是用 Kotlin 编写的 LSPosed 模块，为智慧工大与 SuperHU
 
 Android 的应用可见性限制可能在覆盖安装后阻止宿主访问配置 Provider。模块会在更新广播和设置页启动时恢复 URI 可见性授权；受到后台广播限制时，打开模块设置页并返回目标应用会重新连接配置和诊断通道。
 
-SuperHUT 另有「进入热水页提示余额」开关。每次进入热水页面，等待页面取得有效余额后提示一次，离开页面后结束本次等待。该功能读取 SuperHUT 已显示的余额，网络请求仍由宿主应用负责。
-
 首页复用 ChaoxingHook1 的 `dev.nuke.ui` 本地组件库，包括 `NukePageScaffold`、`NukeSettingGroup`、`NukePreferenceRow` 和 `NukeSwitch`。Hook 检测按宿主展示方法、最近加载时间、相关事件累计次数和最近触发时间，数据由实际宿主回报。
 
 | 应用与分析版本 | 推荐作用域 | 触发依据 |

@@ -78,12 +78,6 @@ class MainActivity : ComponentActivity() {
                     FeatureSwitch("修复小程序启动", "调整原生库加载与重置顺序", Feature.WEEX, switches.getValue(Feature.WEEX))
                 }
             }
-            item(key = "balance-entry") {
-                NukeSettingGroup(title = "SuperHUT") {
-                    FeatureSwitch("进入热水页提示余额", "每次进入热水页面时显示校园卡余额",
-                        Feature.BALANCE_ENTRY, switches.getValue(Feature.BALANCE_ENTRY))
-                }
-            }
             for ((host, name) in listOf(HUT to "智慧工大", SUPER_HUT to "SuperHUT")) {
                 item(key = "hooks-$host") {
                     NukeSettingGroup(title = "$name · Hook 检测") {

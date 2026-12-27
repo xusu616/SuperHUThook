@@ -51,11 +51,9 @@ class HookEntry : IXposedHookLoadPackage, IXposedHookZygoteInit {
             action()
         } catch (error: ReflectiveOperationException) {
             HookRuntime.error(point, error)
-            if (point == HookPoint.FLUTTER) HookRuntime.error(HookPoint.SUPER_BALANCE, error)
             hookLog("${point.title} 适配失败 ${error.javaClass.simpleName}")
         } catch (error: LinkageError) {
             HookRuntime.error(point, error)
-            if (point == HookPoint.FLUTTER) HookRuntime.error(HookPoint.SUPER_BALANCE, error)
             hookLog("${point.title} 适配失败 ${error.javaClass.simpleName}")
         }
     }
