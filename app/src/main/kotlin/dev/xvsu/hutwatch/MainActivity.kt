@@ -6,8 +6,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -109,37 +108,40 @@ class MainActivity : ComponentActivity() {
             Box(Modifier.weight(1f)) {
                 NavHost(navController = nav, startDestination = "settings",
                     enterTransition = {
-                        slideInHorizontally(tween(durationMillis = 160, easing = LinearEasing)) { width ->
+                        slideInHorizontally(spring(dampingRatio = 0.6f, stiffness = 150f)) { width ->
                             width * if (targetState.pageOrder() >= initialState.pageOrder()) 1 else -1
                         }
                     }, exitTransition = {
                         slideOutHorizontally(tween(durationMillis = 160, easing = LinearEasing)) { width ->
-                            -width * if (targetState.pageOrder() >= initialState.pageOrder()) 1 else -1
+                            -width / 4 * if (targetState.pageOrder() >= initialState.pageOrder()) 1 else -1
                         }
+                    }, popEnterTransition = {
+                        slideInHorizontally(tween(160, easing = LinearEasing)) { -it / 4 }
+                    }, popExitTransition = {
+                        slideOutHorizontally(tween(160, easing = LinearEasing)) { it }
                     }) {
-                    composable("settings") { PageEnterMotion { SettingsPage(version) { nav.navigate(it) } } }
+                    composable("settings") { SettingsPage(version) { nav.navigate(it) } }
                     composable("hooks/{host}/{category}") { page ->
                         val hostPackage = when (page.arguments?.getString("host")) {
                             "hut" -> HUT
                             "super" -> SUPER_HUT
                             else -> error("未知的 Hook 宿主路由")
                         }
-                        PageEnterMotion {
-                            HookDetailsScreen(records, "hooks", requireNotNull(page.arguments?.getString("category")),
-                                host = hostPackage, onBack = { nav.popBackStack("settings", false) })
-                        }
+                        HookDetailsScreen(records, "hooks", requireNotNull(page.arguments?.getString("category")),
+                            host = hostPackage, onBack = { nav.popBackStack("settings", false) })
                     }
                     composable("results/{category}") { page ->
-                        PageEnterMotion {
-                            HookDetailsScreen(records, "results", requireNotNull(page.arguments?.getString("category")),
-                                host = null, onBack = { nav.popBackStack("settings", false) })
-                        }
+                        HookDetailsScreen(records, "results", requireNotNull(page.arguments?.getString("category")),
+                            host = null, onBack = { nav.popBackStack("settings", false) })
                     }
                 }
             }
             if (section in listOf("hooks", "results") && category != null) {
                 key(section, host) { HookCategoryNavigation(requireNotNull(section), category, ::selectCategory) }
             }
+        }
+        BackHandler(enabled = section != null && section != "settings") {
+            nav.popBackStack("settings", false)
         }
     }
 
@@ -297,16 +299,4 @@ private fun NavBackStackEntry.pageOrder(): Int = when (destination.route) {
         "interfaces", "errors" -> 3
         else -> error("未知的 Hook 分类路由")
     }
-}
-
-/** Decorative settling does not hold NavHost's transition or destination lifecycle open. */
-@Composable
-private fun PageEnterMotion(content: @Composable () -> Unit) {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, spring(dampingRatio = .82f, stiffness = 1100f)) }
-    Box(Modifier.fillMaxSize().graphicsLayer {
-        scaleX = .985f + .015f * progress.value
-        scaleY = .985f + .015f * progress.value
-        translationY = 4.dp.toPx() * (1f - progress.value)
-    }) { content() }
 }
