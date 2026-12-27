@@ -22,10 +22,10 @@ internal class DeviceCodeStore(context: Context) {
     fun load(): String? = try {
         resolver.call(stateUri, "device_code", null, null)?.getString(DEVICE_CODE)
     } catch (error: IllegalArgumentException) {
-        hookLog("设备码配置无法读取 ${error.javaClass.simpleName}")
+        hookLog("设备码配置无法读取 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
         null
     } catch (error: SecurityException) {
-        hookLog("设备码配置读取被拒绝 ${error.javaClass.simpleName}")
+        hookLog("设备码配置读取被拒绝 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
         null
     }
 
@@ -36,10 +36,10 @@ internal class DeviceCodeStore(context: Context) {
                 resolver.call(stateUri, "save_device_code", null, Bundle().apply { putString(DEVICE_CODE, value) })
                     ?.getBoolean("saved") == true
             } catch (error: IllegalArgumentException) {
-                hookLog("设备码配置无法保存 ${error.javaClass.simpleName}")
+                hookLog("设备码配置无法保存 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
                 false
             } catch (error: SecurityException) {
-                hookLog("设备码配置保存被拒绝 ${error.javaClass.simpleName}")
+                hookLog("设备码配置保存被拒绝 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
                 false
             }
             main.post { callback(saved) }

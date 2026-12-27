@@ -12,10 +12,10 @@ internal enum class Feature(val key: String) {
 }
 
 internal enum class HookPoint(val id: String, val host: String, val title: String, val method: String) {
-    WEB("web", HUT, "热水网页", "WebView.loadUrl / postUrl / loadData / restoreState"),
+    WEB("web", HUT, "热水网页", "WebView.loadUrl / postUrl / loadData / loadDataWithBaseURL / restoreState / reload\nWebViewClient.onPageStarted"),
     RESULT("result", HUT, "启停结果", "WebMessageListener.onPostMessage"),
     BALANCE("balance", HUT, "学校余额", "GET /homezzdx/openHomePage"),
-    FLUTTER("flutter", SUPER_HUT, "热水语义", "AccessibilityBridge.updateSemantics"),
+    FLUTTER("flutter", SUPER_HUT, "热水语义", "AccessibilityBridge.updateSemantics\nAccessibilityChannel.onAndroidAccessibilityDisabled"),
     WEEX("weex", HUT, "小程序启动", "WXBridgeManager.restart")
 }
 

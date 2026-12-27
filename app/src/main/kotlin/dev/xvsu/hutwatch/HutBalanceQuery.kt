@@ -50,14 +50,14 @@ internal class HutBalanceQuery(loader: ClassLoader) {
             val status = connection.responseCode
             if (status in 300..399 || status == 401 || status == 403) return HutBalanceResult.LoginRequired
             if (status !in 200..299) {
-                hookLog("学校余额接口返回 HTTP $status")
+                hookLog("学校余额接口返回 HTTP $status", ModuleLogLevel.WARN)
                 return HutBalanceResult.Unavailable
             }
             val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val amount = parseSchoolBalance(html) ?: return HutBalanceResult.Unavailable
             return HutBalanceResult.Available(amount)
         } catch (error: IOException) {
-            hookLog("学校余额查询失败 ${error.javaClass.simpleName}")
+            hookLog("学校余额查询失败 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
             return HutBalanceResult.Unavailable
         } finally {
             connection.disconnect()

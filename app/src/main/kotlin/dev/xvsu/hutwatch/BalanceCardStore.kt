@@ -31,10 +31,10 @@ internal class BalanceCardStore(context: Context) {
         return try {
             resolver.call(stateUri, "card_layout", null, null)?.cardLayout() ?: BalanceCardLayout()
         } catch (error: IllegalArgumentException) {
-            hookLog("余额卡片布局无法读取 ${error.javaClass.simpleName}")
+            hookLog("余额卡片布局无法读取 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
             BalanceCardLayout()
         } catch (error: SecurityException) {
-            hookLog("余额卡片布局读取被拒绝 ${error.javaClass.simpleName}")
+            hookLog("余额卡片布局读取被拒绝 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
             BalanceCardLayout()
         }
     }
@@ -44,10 +44,10 @@ internal class BalanceCardStore(context: Context) {
             val saved = try {
                 resolver.call(stateUri, "save_card_layout", null, layout.toBundle())?.getBoolean("saved") == true
             } catch (error: IllegalArgumentException) {
-                hookLog("余额卡片布局无法保存 ${error.javaClass.simpleName}")
+                hookLog("余额卡片布局无法保存 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
                 false
             } catch (error: SecurityException) {
-                hookLog("余额卡片布局保存被拒绝 ${error.javaClass.simpleName}")
+                hookLog("余额卡片布局保存被拒绝 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
                 false
             }
             main.post { callback(saved) }

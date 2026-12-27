@@ -126,7 +126,7 @@ internal object HutWebHook {
                     !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
                     XposedHelpers.setAdditionalInstanceField(view, INSTALLED, false)
                     HookRuntime.error(HookPoint.WEB, UnsupportedOperationException())
-                    hookLog("系统 WebView 缺少热水页面监听能力")
+                    hookLog("系统 WebView 缺少热水页面监听能力", ModuleLogLevel.WARN)
                     return
                 }
                 val document = DocumentState()

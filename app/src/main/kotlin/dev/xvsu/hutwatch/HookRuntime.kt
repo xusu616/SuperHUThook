@@ -50,6 +50,7 @@ internal object HookRuntime {
     private fun reload() {
         try {
             settings = context.contentResolver.call(stateUri, "settings", null, null)
+            settings?.getString(LOG_LEVEL)?.let { ModuleLogger.level = ModuleLogLevel.valueOf(it) }
         } catch (error: IllegalArgumentException) {
             unavailable(error)
         } catch (error: SecurityException) {
@@ -59,7 +60,7 @@ internal object HookRuntime {
 
     private fun unavailable(error: RuntimeException) {
         settings = null
-        hookLog("无法读取模块开关，请检查应用隐藏设置。原因 ${error.javaClass.simpleName}")
+        hookLog("无法读取模块开关，请检查应用隐藏设置。原因 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
     }
 
     fun enabled(feature: Feature) = settings?.getBoolean(feature.key) == true
@@ -69,7 +70,10 @@ internal object HookRuntime {
         installedPoints.add(point)
         report(point, "installed")
     }
-    fun hit(point: HookPoint) = report(point, "hit")
+    fun hit(point: HookPoint) {
+        hookLog("Hook 触发 ${point.title}", ModuleLogLevel.DEBUG)
+        report(point, "hit")
+    }
     fun error(point: HookPoint, error: Throwable) = report(point, "error", error.javaClass.simpleName)
 
     private fun report(point: HookPoint, stage: String, error: String? = null) {
@@ -79,9 +83,9 @@ internal object HookRuntime {
             try {
                 context.contentResolver.call(stateUri, "report", point.id, values)
             } catch (error: IllegalArgumentException) {
-                hookLog("Hook 状态未能写入模块 ${error.javaClass.simpleName}")
+                hookLog("Hook 状态未能写入模块 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
             } catch (error: SecurityException) {
-                hookLog("Hook 状态写入被拒绝 ${error.javaClass.simpleName}")
+                hookLog("Hook 状态写入被拒绝 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
             }
         }
     }

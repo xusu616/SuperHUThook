@@ -98,7 +98,7 @@ internal class SavedDeviceCodeField(context: Context, primary: Int, secondary: I
         } catch (error: SecurityException) {
             input.isEnabled = false
             hint.text = "请先打开模块设置"
-            hookLog("设备码同步被拒绝 ${error.javaClass.simpleName}")
+            hookLog("设备码同步被拒绝 ${error.javaClass.simpleName}", ModuleLogLevel.WARN)
             return
         }
         reload()

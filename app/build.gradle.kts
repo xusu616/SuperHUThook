@@ -10,8 +10,8 @@ android {
         applicationId = "dev.xvsu.hutwatch"
         minSdk = 28
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
         resValue("string", "app_name", rootProject.name)
         buildConfigField("String", "MODULE_NAME", "\"${rootProject.name}\"")
     }
@@ -39,5 +39,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.navigationevent:navigationevent-compose:1.1.2")
+    implementation("androidx.navigation:navigation-compose:2.9.8")
+    implementation("androidx.compose.material3:material3")
     testImplementation("junit:junit:4.13.2")
 }

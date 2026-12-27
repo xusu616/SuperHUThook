@@ -23,6 +23,7 @@ class ModuleStateProvider : ContentProvider() {
         if (method == "settings") {
             return Bundle().apply {
                 for (feature in Feature.entries) putBoolean(feature.key, prefs.getBoolean(feature.key, true))
+                putString(LOG_LEVEL, prefs.getString(LOG_LEVEL, ModuleLogLevel.INFO.name))
             }
         }
         if (method == "device_code" || method == "save_device_code") {

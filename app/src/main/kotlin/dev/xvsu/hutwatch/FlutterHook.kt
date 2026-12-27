@@ -12,7 +12,7 @@ internal object FlutterHook {
         val channel = XposedHelpers.findClassIfExists("io.flutter.embedding.engine.systemchannels.AccessibilityChannel", loader)
         if (bridge == null || node == null || channel == null) {
             HookRuntime.error(HookPoint.FLUTTER, ClassNotFoundException())
-            hookLog("此 Flutter 版本缺少已适配的语义桥")
+            hookLog("此 Flutter 版本缺少已适配的语义桥", ModuleLogLevel.ERROR)
             return
         }
 

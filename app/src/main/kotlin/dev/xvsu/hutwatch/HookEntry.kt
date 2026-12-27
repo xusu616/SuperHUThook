@@ -27,6 +27,7 @@ class HookEntry : IXposedHookLoadPackage, IXposedHookZygoteInit {
         if (!hutProcess && !superProcess) return
         XposedHelpers.findAndHookMethod(Application::class.java, "attach", Context::class.java, afterMethod { call ->
             val application = call.thisObject as Application
+            ModuleLogger.destination = { _, message -> XposedBridge.log(message) }
             HookRuntime.initialize(application)
             installHooks(param, application)
         })
@@ -52,10 +53,10 @@ class HookEntry : IXposedHookLoadPackage, IXposedHookZygoteInit {
             action()
         } catch (error: ReflectiveOperationException) {
             HookRuntime.error(point, error)
-            hookLog("${point.title} 适配失败 ${error.javaClass.simpleName}")
+            hookLog("${point.title} 适配失败 ${error.javaClass.simpleName}", ModuleLogLevel.ERROR)
         } catch (error: LinkageError) {
             HookRuntime.error(point, error)
-            hookLog("${point.title} 适配失败 ${error.javaClass.simpleName}")
+            hookLog("${point.title} 适配失败 ${error.javaClass.simpleName}", ModuleLogLevel.ERROR)
         }
     }
 }
@@ -65,5 +66,3 @@ internal fun afterMethod(action: (XC_MethodHook.MethodHookParam) -> Unit) = obje
         if (!param.hasThrowable()) action(param)
     }
 }
-
-internal fun hookLog(message: String) = XposedBridge.log("${BuildConfig.MODULE_NAME} | $message")

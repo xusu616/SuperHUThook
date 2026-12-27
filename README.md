@@ -8,6 +8,8 @@ SuperHUThook 是用 Kotlin 编写的 LSPosed 模块，为智慧工大与 SuperHU
 
 位置使用可用窗口内的相对坐标，宽度、高度以 dp 独立保存，缩小状态单独持久化。调整大小只改变卡片尺寸，文字与图标大小固定，宽、高可分别调整。配置位于模块私有 `module_state` 偏好中的 `hut_balance_card.x`、`y`、`width_dp`、`height_dp`、`collapsed` 键，由受调用方校验的 Provider 原子保存。窗口变化时按可见区域放置卡片。
 
+展开浮层底部与模块设置页均可填写六位设备码，默认空。输入完整六位数字后自动保存，清空可删除；两处同步显示，保留前导零。设备码仅存储在模块私有的 `saved_device_code` 配置中，填写不会触发设备操作。
+
 SuperHUT 在设备开启或关闭成功时显示圆角提醒，余额来自热水页面最近提供的文本。查询失败或金额缺失时仍会提醒，关闭后的余额可能早于本次结算。
 
 ## 安装
@@ -16,7 +18,9 @@ SuperHUT 在设备开启或关闭成功时显示圆角提醒，余额来自热�
 
 Android 的应用可见性限制可能在覆盖安装后阻止宿主访问配置 Provider。模块会在更新广播和设置页启动时恢复 URI 可见性授权；受到后台广播限制时，打开模块设置页并返回目标应用会重新连接配置和诊断通道。
 
-首页复用 ChaoxingHook1 的 `dev.nuke.ui` 本地组件库，包括 `NukePageScaffold`、`NukeSettingGroup`、`NukePreferenceRow` 和 `NukeSwitch`。Hook 检测按宿主展示方法、最近加载时间、相关事件累计次数和最近触发时间，数据由实际宿主回报。
+首页复用 ChaoxingHook1 的 `dev.nuke.ui` 本地组件库，包括 `NukePageScaffold`、`NukeSettingGroup`、`NukePreferenceRow` 和 `NukeSwitch`。智慧工大与超级工大的 Hook 内容使用独立入口，检测结果另设入口。设置页无底部导航，详情页面内按类、方法、接口或挂钩、触发、异常分类，通过 Navigation Compose 路由切换。底部单个背景 Box 在分类之间移动，使用本地 NUKE 分组相同的弹簧参数（阻尼比 0.5、刚度 400）并沿 X 轴拉伸回弹。页面使用 160 ms 线性横向滑动过渡。
+
+日志等级在圆角下拉菜单中选择，默认 Info，可选 Debug、Info、Warn、Error 与关闭。详细日志会增加写入开销，可能影响性能。日志级别同步到宿主进程，Hook 检测计数单独累计。
 
 | 应用与分析版本 | 推荐作用域 | 触发依据 |
 | --- | --- | --- |
