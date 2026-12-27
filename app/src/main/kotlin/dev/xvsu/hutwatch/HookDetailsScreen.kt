@@ -1,5 +1,7 @@
 package dev.xvsu.hutwatch
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -7,6 +9,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,9 +50,30 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-internal fun HookDetailsScreen(records: List<HookRecord>, section: String, category: String,
+internal fun HookDetailsPage(records: List<HookRecord>, host: String?, initialCategory: String, onBack: () -> Unit) {
+    val tabs = if (host == null) resultTabs else hookTabs
+    var index by rememberSaveable {
+        mutableIntStateOf(tabs.indexOfFirst { it.first == initialCategory }.also { require(it >= 0) })
+    }
+    Column(Modifier.fillMaxSize().background(NukeTheme.colors.background)) {
+        AnimatedContent(targetState = index, modifier = Modifier.weight(1f).fillMaxWidth(),
+            transitionSpec = {
+                val direction = if (targetState > initialState) 1 else -1
+                (pageSlideIn(direction) togetherWith pageSlideOut(direction)).using(null)
+            }, label = "Hook 分类切换") { tab ->
+            HookDetailsScreen(records, tabs[tab].first, host, onBack)
+        }
+        HookCategoryNavigation(tabs, index) { index = it }
+    }
+}
+
+private val hookTabs = listOf("classes" to "类", "methods" to "方法", "interfaces" to "接口")
+private val resultTabs = listOf("installed" to "已挂钩", "triggered" to "已触发", "errors" to "异常")
+
+@Composable
+private fun HookDetailsScreen(records: List<HookRecord>, category: String,
     host: String?, onBack: () -> Unit) {
-    val content = section == "hooks"
+    val content = host != null
     val visible = records.filter { record ->
         (!content || record.point.host == host) && when (category) {
             "classes", "methods" -> record.point != HookPoint.BALANCE
@@ -88,13 +116,8 @@ internal fun HookDetailsScreen(records: List<HookRecord>, section: String, categ
     }
 }
 
-/** Lives outside NavHost destinations so one indicator survives all category changes. */
 @Composable
-internal fun HookCategoryNavigation(section: String, category: String, onCategory: (String) -> Unit) {
-    val tabs = if (section == "hooks") listOf("classes" to "类", "methods" to "方法", "interfaces" to "接口")
-        else listOf("installed" to "已挂钩", "triggered" to "已触发", "errors" to "异常")
-    val index = tabs.indexOfFirst { it.first == category }
-    require(index >= 0)
+private fun HookCategoryNavigation(tabs: List<Pair<String, String>>, index: Int, onCategory: (Int) -> Unit) {
     // These are the local NUKE AAR's SettingGroupOffsetAnimation parameters.
     val position by animateFloatAsState(index.toFloat(), spring(dampingRatio = .5f, stiffness = 400f),
         label = "Hook 分类指示块位置")
@@ -111,11 +134,11 @@ internal fun HookCategoryNavigation(section: String, category: String, onCategor
                 .width(segment).height(48.dp).graphicsLayer { scaleX = stretch.value }
                 .background(Color(0xFF91B451).copy(alpha = .22f), RoundedCornerShape(18.dp)))
             Row(Modifier.fillMaxWidth().selectableGroup()) {
-                for ((route, label) in tabs) {
-                    Box(Modifier.weight(1f).height(48.dp).selectable(selected = route == category, role = Role.Tab,
+                for ((tab, item) in tabs.withIndex()) {
+                    Box(Modifier.weight(1f).height(48.dp).selectable(selected = tab == index, role = Role.Tab,
                         interactionSource = remember { MutableInteractionSource() }, indication = null,
-                        onClick = { if (route != category) onCategory(route) }), contentAlignment = Alignment.Center) {
-                        NukeText(label, fontSize = 14, lineHeight = 20, color = colors.textPrimary)
+                        onClick = { if (tab != index) onCategory(tab) }), contentAlignment = Alignment.Center) {
+                        NukeText(item.second, fontSize = 14, lineHeight = 20, color = colors.textPrimary)
                     }
                 }
             }

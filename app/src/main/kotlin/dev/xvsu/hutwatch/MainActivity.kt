@@ -6,7 +6,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -15,7 +14,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,7 +25,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,9 +57,7 @@ import dev.nuke.ui.NukeThemeConfig
 import dev.nuke.ui.nukeJellyClickable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.NavBackStackEntry
 
 class MainActivity : ComponentActivity() {
     private var revision by mutableIntStateOf(0)
@@ -93,55 +88,32 @@ class MainActivity : ComponentActivity() {
     private fun ModulePages(version: Int) {
         val nav = rememberNavController()
         val records = remember(version) { hookRecords() }
-        val entry by nav.currentBackStackEntryAsState()
-        val section = entry?.destination?.route?.substringBefore('/')
-        val category = entry?.arguments?.getString("category")
-        val host = entry?.arguments?.getString("host")
-        fun selectCategory(target: String) {
-            val route = if (section == "hooks") "hooks/$host/$target" else "results/$target"
-            nav.navigate(route) {
-                popUpTo("settings")
-                launchSingleTop = true
-            }
-        }
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
-                NavHost(navController = nav, startDestination = "settings",
-                    enterTransition = {
-                        slideInHorizontally(animationSpec = spring(dampingRatio = 0.8f, stiffness = 200f)) { width ->
-                            width * if (targetState.pageOrder() >= initialState.pageOrder()) 1 else -1
-                        }
-                    }, exitTransition = {
-                        slideOutHorizontally(tween(durationMillis = 160, easing = LinearEasing)) { width ->
-                            -width / 4 * if (targetState.pageOrder() >= initialState.pageOrder()) 1 else -1
-                        }
-                    }, popEnterTransition = {
-                        slideInHorizontally(tween(160, easing = LinearEasing)) { -it / 4 }
-                    }, popExitTransition = {
-                        slideOutHorizontally(tween(160, easing = LinearEasing)) { it }
-                    }) {
-                    composable("settings") { SettingsPage(version) { nav.navigate(it) } }
-                    composable("hooks/{host}/{category}") { page ->
-                        val hostPackage = when (page.arguments?.getString("host")) {
-                            "hut" -> HUT
-                            "super" -> SUPER_HUT
-                            else -> error("未知的 Hook 宿主路由")
-                        }
-                        HookDetailsScreen(records, "hooks", requireNotNull(page.arguments?.getString("category")),
-                            host = hostPackage, onBack = { nav.popBackStack("settings", false) })
-                    }
-                    composable("results/{category}") { page ->
-                        HookDetailsScreen(records, "results", requireNotNull(page.arguments?.getString("category")),
-                            host = null, onBack = { nav.popBackStack("settings", false) })
-                    }
-                }
-            }
-            if (section in listOf("hooks", "results") && category != null) {
-                key(section, host) { HookCategoryNavigation(requireNotNull(section), category, ::selectCategory) }
-            }
-        }
-        BackHandler(enabled = section != null && section != "settings") {
+        fun backToSettings() {
             nav.popBackStack("settings", false)
+        }
+        NavHost(navController = nav, startDestination = "settings", modifier = Modifier.fillMaxSize(),
+            enterTransition = { pageSlideIn(1) },
+            exitTransition = { pageSlideOut(1) },
+            popEnterTransition = {
+                slideInHorizontally(tween(160, easing = LinearEasing)) { -it / 4 }
+            },
+            popExitTransition = {
+                slideOutHorizontally(tween(160, easing = LinearEasing)) { it }
+            }) {
+            composable("settings") {
+                SettingsPage(version) { route -> nav.navigate(route) { launchSingleTop = true } }
+            }
+            composable("hooks/{host}/{category}") { page ->
+                val host = when (page.arguments?.getString("host")) {
+                    "hut" -> HUT
+                    "super" -> SUPER_HUT
+                    else -> error("未知的 Hook 宿主路由")
+                }
+                HookDetailsPage(records, host, requireNotNull(page.arguments?.getString("category")), ::backToSettings)
+            }
+            composable("results/{category}") { page ->
+                HookDetailsPage(records, null, requireNotNull(page.arguments?.getString("category")), ::backToSettings)
+            }
         }
     }
 
@@ -291,12 +263,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun NavBackStackEntry.pageOrder(): Int = when (destination.route) {
-    "settings" -> 0
-    else -> when (arguments?.getString("category")) {
-        "classes", "installed" -> 1
-        "methods", "triggered" -> 2
-        "interfaces", "errors" -> 3
-        else -> error("未知的 Hook 分类路由")
-    }
-}
+internal fun pageSlideIn(direction: Int) =
+    slideInHorizontally(spring(dampingRatio = 0.8f, stiffness = 200f)) { it * direction }
+
+internal fun pageSlideOut(direction: Int) =
+    slideOutHorizontally(tween(160, easing = LinearEasing)) { -it / 4 * direction }
