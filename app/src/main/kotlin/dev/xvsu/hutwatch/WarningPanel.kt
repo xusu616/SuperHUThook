@@ -20,11 +20,19 @@ import java.lang.ref.WeakReference
 internal object WarningPanel {
     private var current = WeakReference<PopupWindow>(null)
 
-    fun show(anchor: View, alert: Alert, queryingBalance: Boolean = false): TextView? {
+    fun show(anchor: View, alert: Alert, queryingBalance: Boolean = false): PopupNotice? {
+        val balance = if (queryingBalance) "正在查询校园卡余额…" else balanceText(alert.balance)
+        return display(anchor, alert.event.title, balance, alert.event.instruction)
+    }
+
+    fun showBalance(anchor: View, amount: String): PopupNotice? =
+        display(anchor, "校园卡余额", entryBalanceText(amount), "来自 SuperHUT 热水页面")
+
+    fun entryBalanceText(amount: String): String = "当前余额  ¥$amount"
+
+    private fun display(anchor: View, title: String, balance: String, instruction: String): PopupNotice? {
         current.get()?.dismiss()
         val context = anchor.context
-        val title = alert.event.title
-        val balance = if (queryingBalance) "正在查询校园卡余额…" else balanceText(alert.balance)
         if (!anchor.isAttachedToWindow || !anchor.isShown) {
             Toast.makeText(context, "$title · $balance", Toast.LENGTH_LONG).show()
             return null
@@ -49,7 +57,7 @@ internal object WarningPanel {
         val amount = context.label(balance, 18, primary, bold = true)
         box.addView(amount)
         box.space(8)
-        box.addView(context.label(alert.event.instruction, 14, secondary).apply {
+        box.addView(context.label(instruction, 14, secondary).apply {
             setLineSpacing(context.dp(3).toFloat(), 1f)
         })
         box.space(24)
@@ -95,7 +103,7 @@ internal object WarningPanel {
             8000, AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
         ) else 8000
         anchor.postDelayed(dismiss, timeout.toLong())
-        return amount
+        return PopupNotice(popup, amount)
     }
 
     fun balanceText(amount: String?, fresh: Boolean = false): String = when {
@@ -104,4 +112,12 @@ internal object WarningPanel {
         fresh -> "学校查询余额  ¥$amount"
         else -> "最近显示余额  ¥$amount"
     }
+}
+
+internal class PopupNotice(popup: PopupWindow, amount: TextView) {
+    private val window = WeakReference(popup)
+    private val label = WeakReference(amount)
+
+    fun updateBalance(text: String) { label.get()?.text = text }
+    fun dismiss() { window.get()?.dismiss() }
 }

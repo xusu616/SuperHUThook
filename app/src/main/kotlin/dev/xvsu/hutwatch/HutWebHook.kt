@@ -1,14 +1,12 @@
 package dev.xvsu.hutwatch
 
 import android.webkit.WebView
-import android.widget.TextView
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
-import java.lang.ref.WeakReference
 
 internal object HutWebHook {
     private const val ORIGIN = "https://v8mobile.hut.edu.cn"
@@ -35,7 +33,7 @@ internal object HutWebHook {
                     return
                 }
                 var currentRequest: String? = null
-                var amountView = WeakReference<TextView>(null)
+                var notice: PopupNotice? = null
                 WebViewCompat.addWebMessageListener(view, "HutWaterMonitor", origins) { source, message, origin, _, reply ->
                     if (origin.toString().trimEnd('/') != ORIGIN) return@addWebMessageListener
                     if (message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
@@ -48,13 +46,13 @@ internal object HutWebHook {
                             HookRuntime.hit(HookPoint.RESULT)
                             if (!HookRuntime.enabled(event)) return@addWebMessageListener
                             currentRequest = parts[1]
-                            amountView = WeakReference(WarningPanel.show(source, Alert(event, null), queryingBalance = true))
+                            notice = WarningPanel.show(source, Alert(event, null), queryingBalance = true)
                             reply.postMessage("query " + parts[1])
                         }
                         "balance" -> if (parts.size == 3 && parts[1] == currentRequest) {
                             HookRuntime.hit(HookPoint.BALANCE)
                             val amount = parts[2].takeIf(amountPattern::matches)
-                            amountView.get()?.text = WarningPanel.balanceText(amount, fresh = true)
+                            notice?.updateBalance(WarningPanel.balanceText(amount, fresh = true))
                         }
                     }
                 }

@@ -8,7 +8,7 @@ import android.net.Uri
 internal val stateUri: Uri = Uri.parse("content://dev.xvsu.hutwatch.state")
 
 internal enum class Feature(val key: String) {
-    START("start_alert"), END("end_alert"), WEEX("weex_fix")
+    START("start_alert"), END("end_alert"), WEEX("weex_fix"), BALANCE_ENTRY("balance_on_entry")
 }
 
 internal enum class HookPoint(val id: String, val host: String, val title: String, val method: String) {
@@ -16,6 +16,7 @@ internal enum class HookPoint(val id: String, val host: String, val title: Strin
     RESULT("result", HUT, "启停结果", "WebMessageListener.onPostMessage"),
     BALANCE("balance", HUT, "学校余额", "GET /homezzdx/openHomePage"),
     FLUTTER("flutter", SUPER_HUT, "热水语义", "AccessibilityBridge.updateSemantics"),
+    SUPER_BALANCE("super_balance", SUPER_HUT, "入页余额", "AccessibilityBridge.updateSemantics · 校园卡余额"),
     WEEX("weex", HUT, "小程序启动", "WXBridgeManager.restart")
 }
 
