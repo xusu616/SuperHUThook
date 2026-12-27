@@ -16,21 +16,21 @@ class FlutterAlertsTest {
 
     @Test fun snackbarEmitsOnceAndCanReappearAfterRemoval() {
         val frame = page + (8 to "提示\n开启设备成功！")
-        val expected = listOf(Alert(ShowerEvent.START, "12.30"))
+        val expected = listOf(ShowerEvent.START)
         assertEquals(expected, tracker.update(frame))
         assertTrue(tracker.update(frame).isEmpty())
         tracker.update(page)
         assertEquals(expected, tracker.update(frame))
     }
 
-    @Test fun firstEventCanBeEndAndMissingAmountIsNotZero() {
-        assertEquals(listOf(Alert(ShowerEvent.END, null)),
+    @Test fun firstEventCanBeEndWithoutAnAmount() {
+        assertEquals(listOf(ShowerEvent.END),
             tracker.update(mapOf(4 to "关闭设备成功！", 5 to "校园卡余额: ¥null")))
     }
 
-    @Test fun changedEventOnSameNodeAndZeroBalance() {
+    @Test fun changedEventOnSameNodeIsRecorded() {
         tracker.update(page + (3 to "开启设备成功！"))
-        assertEquals(listOf(Alert(ShowerEvent.END, "0.00")),
+        assertEquals(listOf(ShowerEvent.END),
             tracker.update(mapOf(3 to "关闭设备成功！", 5 to "校园卡余额：￥0.00")))
     }
 }

@@ -1,6 +1,5 @@
 package dev.xvsu.hutwatch
 
-import android.view.View
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import java.nio.ByteBuffer
@@ -18,7 +17,6 @@ internal object FlutterHook {
 
         // Resolve the embedding ABI once, before installing any callbacks.
         val treeField = XposedHelpers.findField(bridge, "flutterSemanticsTree")
-        val rootViewField = XposedHelpers.findField(bridge, "rootAccessibilityView")
         val labelField = XposedHelpers.findField(node, "label")
         val update = bridge.getDeclaredMethod("updateSemantics", ByteBuffer::class.java,
             Array<String>::class.java, Array<ByteBuffer>::class.java)
@@ -44,11 +42,7 @@ internal object FlutterHook {
             val tracker = state ?: FlutterAlerts().also {
                 XposedHelpers.setAdditionalInstanceField(instance, "hutwatch.alerts", it)
             }
-            val view = rootViewField.get(instance) as View
-            for (alert in tracker.update(labels)) {
-                HookRuntime.hit(HookPoint.FLUTTER)
-                if (HookRuntime.enabled(alert.event)) WarningPanel.show(view, alert)
-            }
+            tracker.update(labels).forEach { HookRuntime.hit(HookPoint.FLUTTER) }
         })
 
         // The bridge checks the system setting at attachment and when a service changes.

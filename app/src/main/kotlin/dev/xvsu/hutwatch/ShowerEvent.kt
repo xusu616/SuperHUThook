@@ -13,29 +13,13 @@ internal enum class ShowerEvent(val title: String, val instruction: String) {
     }
 }
 
-internal data class Alert(val event: ShowerEvent, val balance: String?)
-
-internal val amountPattern = Regex("""-?\d{1,9}(?:\.\d{1,2})?""")
-private val balanceLabel = Regex("""校园卡余额\s*[:：]\s*[¥￥]\s*(${amountPattern.pattern})""")
-
-internal fun findCampusBalance(labels: Iterable<String>): String? {
-    for (label in labels) {
-        for (line in label.lineSequence()) {
-            val match = balanceLabel.matchEntire(line.trim())
-            if (match != null) return match.groupValues[1]
-        }
-    }
-    return null
-}
-
 /** Flutter may publish the same snackbar node in many consecutive frames. */
 internal class FlutterAlerts {
     private var visible = emptyMap<Int, ShowerEvent>()
     val hasVisibleAlert get() = visible.isNotEmpty()
 
-    fun update(labels: Map<Int, String>): List<Alert> {
+    fun update(labels: Map<Int, String>): List<ShowerEvent> {
         val current = mutableMapOf<Int, ShowerEvent>()
-        val balance = findCampusBalance(labels.values)
         for ((id, label) in labels) {
             for (line in label.lineSequence()) {
                 val text = line.trim()
@@ -44,7 +28,7 @@ internal class FlutterAlerts {
         }
         val added = current.filter { (id, event) -> visible[id] != event }
         visible = current
-        return added.values.distinct().map { Alert(it, balance) }
+        return added.values.distinct()
     }
 }
 
