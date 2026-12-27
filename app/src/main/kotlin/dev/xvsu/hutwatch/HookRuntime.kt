@@ -21,7 +21,7 @@ internal object HookRuntime {
         restoreAccess()
         context.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: Activity) {
-                if (settings == null || !observing) restoreAccess()
+                restoreAccess()
             }
             override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) = Unit
