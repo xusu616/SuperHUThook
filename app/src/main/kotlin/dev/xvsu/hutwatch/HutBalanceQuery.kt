@@ -1,7 +1,8 @@
 package dev.xvsu.hutwatch
 
 import android.webkit.CookieManager
-import android.webkit.WebView
+import android.os.Handler
+import android.os.Looper
 import de.robv.android.xposed.XposedHelpers
 import org.jsoup.Jsoup
 import java.io.IOException
@@ -21,8 +22,9 @@ internal class HutBalanceQuery(loader: ClassLoader) {
     private val tokenField = XposedHelpers.findField(
         XposedHelpers.findClass("supwisdom.p91", loader), "x")
     private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
 
-    fun query(view: WebView, callback: (HutBalanceResult) -> Unit) {
+    fun query(callback: (HutBalanceResult) -> Unit) {
         val token = tokenField.get(null) as String?
         if (token.isNullOrBlank()) {
             callback(HutBalanceResult.LoginRequired)
@@ -31,7 +33,7 @@ internal class HutBalanceQuery(loader: ClassLoader) {
         val cookie = CookieManager.getInstance().getCookie("https://v8mobile.hut.edu.cn")
         worker.execute {
             val result = request(token, cookie)
-            view.post { callback(result) }
+            main.post { callback(result) }
         }
     }
 

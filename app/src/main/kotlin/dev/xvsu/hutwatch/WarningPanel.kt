@@ -14,33 +14,21 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.Toast
-import android.widget.TextView
 import java.lang.ref.WeakReference
 
 internal object WarningPanel {
     private var current = WeakReference<PopupWindow>(null)
 
-    fun show(anchor: View, alert: Alert, queryingBalance: Boolean = false): PopupNotice? {
-        val balance = if (queryingBalance) "正在查询校园卡余额…" else balanceText(alert.balance)
-        return display(anchor, alert.event.title, balance, alert.event.instruction)
+    fun show(anchor: View, alert: Alert) {
+        display(anchor, alert.event.title, balanceText(alert.balance), alert.event.instruction)
     }
 
-    fun showBalance(anchor: View, amount: String): PopupNotice? =
-        display(anchor, "校园卡余额", entryBalanceText(amount), "来自智慧工大校园卡服务")
-
-    fun showBalanceFailure(anchor: View, result: HutBalanceResult): PopupNotice? {
-        val reason = if (result == HutBalanceResult.LoginRequired) "校园卡登录态已失效" else "学校暂未返回有效余额"
-        return display(anchor, "校园卡余额", reason, "请在智慧工大校园卡服务中核对")
-    }
-
-    fun entryBalanceText(amount: String): String = "当前余额  ¥$amount"
-
-    private fun display(anchor: View, title: String, balance: String, instruction: String): PopupNotice? {
+    private fun display(anchor: View, title: String, balance: String, instruction: String) {
         current.get()?.dismiss()
         val context = anchor.context
         if (!anchor.isAttachedToWindow || !anchor.isShown) {
             Toast.makeText(context, "$title · $balance", Toast.LENGTH_LONG).show()
-            return null
+            return
         }
 
         val dark = context.resources.configuration.uiMode and
@@ -82,7 +70,7 @@ internal object WarningPanel {
         row.addView(close)
         box.addView(row)
         val width = minOf(anchor.rootView.width - context.dp(48), context.dp(420))
-        if (width <= 0) return null
+        if (width <= 0) return
         val popup = PopupWindow(box, width, LinearLayout.LayoutParams.WRAP_CONTENT, false).apply {
             setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
             elevation = context.dp(6).toFloat()
@@ -108,22 +96,10 @@ internal object WarningPanel {
             8000, AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
         ) else 8000
         anchor.postDelayed(dismiss, timeout.toLong())
-        return PopupNotice(popup, amount)
     }
 
-    fun balanceText(amount: String?, fresh: Boolean = false): String = when {
-        amount == null && fresh -> "余额查询未完成，请在校园卡页核对"
+    private fun balanceText(amount: String?): String = when {
         amount == null -> "当前页面未取得余额"
-        fresh -> "学校查询余额  ¥$amount"
         else -> "最近显示余额  ¥$amount"
     }
-}
-
-internal class PopupNotice(popup: PopupWindow, amount: TextView) {
-    private val window = WeakReference(popup)
-    private val label = WeakReference(amount)
-
-    val isShowing: Boolean get() = window.get()?.isShowing == true
-    fun updateBalance(text: String) { label.get()?.text = text }
-    fun dismiss() { window.get()?.dismiss() }
 }

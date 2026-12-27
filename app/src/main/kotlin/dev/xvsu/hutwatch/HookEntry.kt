@@ -26,12 +26,13 @@ class HookEntry : IXposedHookLoadPackage, IXposedHookZygoteInit {
         val superProcess = param.packageName == SUPER_HUT && param.processName == SUPER_HUT
         if (!hutProcess && !superProcess) return
         XposedHelpers.findAndHookMethod(Application::class.java, "attach", Context::class.java, afterMethod { call ->
-            HookRuntime.initialize(call.thisObject as Application)
-            installHooks(param)
+            val application = call.thisObject as Application
+            HookRuntime.initialize(application)
+            installHooks(param, application)
         })
     }
 
-    private fun installHooks(param: XC_LoadPackage.LoadPackageParam) {
+    private fun installHooks(param: XC_LoadPackage.LoadPackageParam, application: Application) {
         when (param.packageName) {
             HUT -> {
                 if (param.processName.startsWith("$HUT:unimp")) {
@@ -40,7 +41,7 @@ class HookEntry : IXposedHookLoadPackage, IXposedHookZygoteInit {
                 val script = ZipFile(modulePath).use { apk ->
                     apk.getInputStream(apk.getEntry("assets/hut-water.js")).bufferedReader().use { it.readText() }
                 }
-                install(HookPoint.WEB) { HutWebHook.install(script, param.classLoader) }
+                install(HookPoint.WEB) { HutWebHook.install(script, param.classLoader, application) }
             }
             SUPER_HUT -> install(HookPoint.FLUTTER) { FlutterHook.install(param.classLoader) }
         }

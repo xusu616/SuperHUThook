@@ -25,6 +25,30 @@ class ModuleStateProvider : ContentProvider() {
                 for (feature in Feature.entries) putBoolean(feature.key, prefs.getBoolean(feature.key, true))
             }
         }
+        if (method == "card_layout" || method == "save_card_layout") {
+            require(caller == Process.myUid() || HUT in packages) { "余额卡片布局仅供智慧工大使用" }
+            if (method == "card_layout") {
+                val defaults = BalanceCardLayout()
+                val legacyScale = prefs.getFloat(CARD_PREFIX + "scale", 1f)
+                return BalanceCardLayout(
+                    prefs.getFloat(CARD_PREFIX + "x", defaults.x),
+                    prefs.getFloat(CARD_PREFIX + "y", defaults.y),
+                    prefs.getFloat(CARD_PREFIX + "width_dp", defaults.widthDp) * legacyScale,
+                    prefs.getFloat(CARD_PREFIX + "height_dp", defaults.heightDp) * legacyScale,
+                    prefs.getBoolean(CARD_PREFIX + "collapsed", defaults.collapsed)
+                ).toBundle()
+            }
+            val layout = requireNotNull(extras).cardLayout()
+            require(layout.isValid()) { "无效的余额卡片布局" }
+            val saved = synchronized(lock) {
+                prefs.edit().putFloat(CARD_PREFIX + "x", layout.x).putFloat(CARD_PREFIX + "y", layout.y)
+                    .putFloat(CARD_PREFIX + "width_dp", layout.widthDp)
+                    .putFloat(CARD_PREFIX + "height_dp", layout.heightDp)
+                    .remove(CARD_PREFIX + "scale")
+                    .putBoolean(CARD_PREFIX + "collapsed", layout.collapsed).commit()
+            }
+            return Bundle().apply { putBoolean("saved", saved) }
+        }
         require(method == "report")
         val point = requireNotNull(HookPoint.entries.find { it.id == arg })
         require(point.host in packages) { "只能报告本应用的 Hook 状态" }
