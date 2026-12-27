@@ -26,7 +26,12 @@ internal object WarningPanel {
     }
 
     fun showBalance(anchor: View, amount: String): PopupNotice? =
-        display(anchor, "校园卡余额", entryBalanceText(amount), "来自 SuperHUT 热水页面")
+        display(anchor, "校园卡余额", entryBalanceText(amount), "来自智慧工大校园卡服务")
+
+    fun showBalanceFailure(anchor: View, result: HutBalanceResult): PopupNotice? {
+        val reason = if (result == HutBalanceResult.LoginRequired) "校园卡登录态已失效" else "学校暂未返回有效余额"
+        return display(anchor, "校园卡余额", reason, "请在智慧工大校园卡服务中核对")
+    }
 
     fun entryBalanceText(amount: String): String = "当前余额  ¥$amount"
 
@@ -118,6 +123,7 @@ internal class PopupNotice(popup: PopupWindow, amount: TextView) {
     private val window = WeakReference(popup)
     private val label = WeakReference(amount)
 
+    val isShowing: Boolean get() = window.get()?.isShowing == true
     fun updateBalance(text: String) { label.get()?.text = text }
     fun dismiss() { window.get()?.dismiss() }
 }

@@ -19,7 +19,7 @@ Android 的应用可见性限制可能在覆盖安装后阻止宿主访问配置
 | 智慧工大 1.1.6.7 | `com.supwisdom.hut` | Android WebView 内校园热水接口返回成功后，查询学校校园卡页面的 `showbalanceid` 元素。 |
 | SuperHUT 1.6.3 | `com.zhiquxy.rice` | Flutter 热水页面成功分支生成的新提示节点。余额来自同一帧语义树里的校园卡余额文本。 |
 
-智慧工大的适配需要宿主内的 Android WebView 支持 `DOCUMENT_START_SCRIPT` 和 `WEB_MESSAGE_LISTENER`。脚本仅在 `https://v8mobile.hut.edu.cn/boiling/` 下工作。启停成功后以当前登录态请求 `https://v8mobile.hut.edu.cn/homezzdx/openHomePage`，每个结果绑定自己的查询编号。学校登录态失效或请求超时会显示余额查询未完成。校园卡充值页使用的 `ecardh5.17wanxiao.com` 属于独立页面。
+智慧工大的适配需要宿主内的 Android WebView 支持 `DOCUMENT_START_SCRIPT` 和 `WEB_MESSAGE_LISTENER`。脚本支持学校域名下的 `/waterpage/` 与 `/boiling/` 页面。进入热水页和启停成功后，由宿主原生层携带 H5Activity 当前使用的 `X-Id-Token` 和学校 Cookie，请求 `https://v8mobile.hut.edu.cn/homezzdx/openHomePage`。页面 Cookie 本身不足以完成此查询。登录态失效或请求超时会显示明确的失败状态，金额和令牌不写入模块配置。校园卡充值页使用的 `ecardh5.17wanxiao.com` 属于独立页面。
 
 SuperHUT 的余额查询和设备操作位于 Dart 层。模块在本应用的 Flutter 引擎中请求界面语义数据，在 Android 端观察已更新的 `AccessibilityBridge`。它根据成功提示节点的出现和消失去重。打开页面发现已有设备运行、查询余额、操作失败均不会触发启停提醒。[上游热水页面逻辑](https://github.com/cc2562/superhut/blob/672c5e23415a3e4fdffdbdc70794772e0e98cd28/lib/pages/water/logic.dart)
 

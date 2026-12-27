@@ -40,7 +40,7 @@ class HookEntry : IXposedHookLoadPackage, IXposedHookZygoteInit {
                 val script = ZipFile(modulePath).use { apk ->
                     apk.getInputStream(apk.getEntry("assets/hut-water.js")).bufferedReader().use { it.readText() }
                 }
-                install(HookPoint.WEB) { HutWebHook.install(script) }
+                install(HookPoint.WEB) { HutWebHook.install(script, param.classLoader) }
             }
             SUPER_HUT -> install(HookPoint.FLUTTER) { FlutterHook.install(param.classLoader) }
         }

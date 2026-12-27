@@ -10,8 +10,8 @@ android {
         applicationId = "dev.xvsu.hutwatch"
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
         resValue("string", "app_name", rootProject.name)
         buildConfigField("String", "MODULE_NAME", "\"${rootProject.name}\"")
     }
@@ -31,6 +31,7 @@ kotlin { jvmToolchain(17) }
 dependencies {
     compileOnly("de.robv.android.xposed:api:82")
     implementation("androidx.webkit:webkit:1.12.1")
+    implementation("org.jsoup:jsoup:1.18.3")
     implementation(files("libs/nuke-release.aar"))
     implementation(platform("androidx.compose:compose-bom:2026.08.00"))
     implementation("androidx.compose.foundation:foundation")

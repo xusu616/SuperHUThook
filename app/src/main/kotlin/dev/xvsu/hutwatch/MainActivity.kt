@@ -75,6 +75,9 @@ class MainActivity : ComponentActivity() {
             }
             item(key = "startup") {
                 NukeSettingGroup(title = "智慧工大") {
+                    FeatureSwitch("显示校园卡余额", "进入热水页面时查询学校余额",
+                        Feature.HUT_BALANCE, switches.getValue(Feature.HUT_BALANCE))
+                    NukeDivider()
                     FeatureSwitch("修复小程序启动", "调整原生库加载与重置顺序", Feature.WEEX, switches.getValue(Feature.WEEX))
                 }
             }
