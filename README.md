@@ -1,0 +1,31 @@
+# SuperHUThook
+
+SuperHUThook 是用 Kotlin 编写的 LSPosed 模块，为智慧工大与 SuperHUT 提供扩展功能。
+
+## 热水启停提醒
+
+应用确认淋浴设备开启或关闭时，模块会弹出圆角提醒。智慧工大使用当前校园登录态查询学校的校园卡余额页面，SuperHUT 显示热水页面最近提供的余额。查询失败或金额缺失时仍会提醒，关闭后的余额可能早于本次结算。
+
+## 安装
+
+安装模块 APK，在 LSPosed 中启用「SuperHUThook」，勾选下表中的应用，退出并重新启动所选应用。在模块首页的「热水启停提醒」中可以用示例余额预览两种提醒。
+
+| 应用与分析版本 | 推荐作用域 | 触发依据 |
+| --- | --- | --- |
+| 智慧工大 1.1.6.7 | `com.supwisdom.hut` | Android WebView 内校园热水接口返回成功后，查询学校校园卡页面的 `showbalanceid` 元素。 |
+| SuperHUT 1.6.3 | `com.zhiquxy.rice` | Flutter 热水页面成功分支生成的新提示节点。余额来自同一帧语义树里的校园卡余额文本。 |
+
+智慧工大的适配需要宿主内的 Android WebView 支持 `DOCUMENT_START_SCRIPT` 和 `WEB_MESSAGE_LISTENER`。脚本仅在 `https://v8mobile.hut.edu.cn/boiling/` 下工作。启停成功后以当前登录态请求 `https://v8mobile.hut.edu.cn/homezzdx/openHomePage`，每个结果绑定自己的查询编号。学校登录态失效或请求超时会显示余额查询未完成。校园卡充值页使用的 `ecardh5.17wanxiao.com` 属于独立页面。
+
+SuperHUT 的余额查询和设备操作位于 Dart 层。模块在本应用的 Flutter 引擎中请求界面语义数据，在 Android 端观察已更新的 `AccessibilityBridge`。它根据成功提示节点的出现和消失去重。打开页面发现已有设备运行、查询余额、操作失败均不会触发启停提醒。[上游热水页面逻辑](https://github.com/cc2562/superhut/blob/672c5e23415a3e4fdffdbdc70794772e0e98cd28/lib/pages/water/logic.dart)
+
+## 构建与检查
+
+使用 JDK 17 和 Android SDK 36。Windows 下运行：
+
+```powershell
+.\gradlew.bat assembleDebug testDebugUnitTest lintDebug
+node --test app/src/test/js/hut-water.test.cjs
+```
+
+APK 输出在 `app/build/outputs/apk/debug/app-debug.apk`。JavaScript 回归测试使用 Node.js 18 或更新版本。

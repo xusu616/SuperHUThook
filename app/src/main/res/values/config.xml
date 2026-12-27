@@ -1,0 +1,14 @@
+<resources>
+    <string-array name="target_packages">
+        <item>com.supwisdom.hut</item>
+        <item>com.zhiquxy.rice</item>
+    </string-array>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#C8FA43</item>
+        <item name="android:windowBackground">#12150F</item>
+        <item name="android:navigationBarColor">#12150F</item>
+        <item name="android:statusBarColor">#12150F</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
