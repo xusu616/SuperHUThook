@@ -31,7 +31,8 @@ import kotlin.math.roundToInt
 
 /** One window per water screen. Query results and mode changes only update its content. */
 @SuppressLint("ClickableViewAccessibility")
-internal class BalanceCard(private val anchor: View, private val onClose: () -> Unit) {
+internal class BalanceCard(private val anchor: View, private val onClose: () -> Unit,
+    onDeviceCodeSaved: () -> Unit) {
     private val context = anchor.context
     private val store = BalanceCardStore(context)
     private var geometry = store.load()
@@ -58,9 +59,8 @@ internal class BalanceCard(private val anchor: View, private val onClose: () -> 
         setOnClickListener { geometry = geometry.copy(collapsed = false); render(); save() }
     }
     private val edit = action("编辑", Icon.EDIT) { editing = !editing; render(); if (!editing) save() }
-    private val deviceCode = SavedDeviceCodeField(context, primary, secondary, container) { focus ->
-        inputFocus(focus)
-    }
+    private val deviceCode = SavedDeviceCodeField(context, primary, secondary, container,
+        onEditingChanged = { focus -> inputFocus(focus) }, onSaved = onDeviceCodeSaved)
     private val card: LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         background = panel(surfaceColor, context.dp(24).toFloat())

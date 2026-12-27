@@ -10,8 +10,8 @@ android {
         applicationId = "dev.xvsu.hutwatch"
         minSdk = 28
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6"
+        versionCode = 8
+        versionName = "1.7"
         resValue("string", "app_name", rootProject.name)
         buildConfigField("String", "MODULE_NAME", "\"${rootProject.name}\"")
     }

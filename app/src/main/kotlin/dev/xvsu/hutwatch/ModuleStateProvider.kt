@@ -22,7 +22,7 @@ class ModuleStateProvider : ContentProvider() {
         val prefs = context.modulePreferences()
         if (method == "settings") {
             return Bundle().apply {
-                for (feature in Feature.entries) putBoolean(feature.key, prefs.getBoolean(feature.key, true))
+                for (feature in Feature.entries) putBoolean(feature.key, prefs.getBoolean(feature.key, feature.defaultEnabled))
                 putString(LOG_LEVEL, prefs.getString(LOG_LEVEL, ModuleLogLevel.INFO.name))
             }
         }

@@ -13,12 +13,16 @@ const success = {success: true, resultData: {result: "000000"}};
 function fixture(pageUrl = origin + "/boiling/index") {
     const messages = [];
     let ready;
+    const keys = [];
+    const inputs = Array.from({length: 6}, () => ({tagName: "INPUT", type: "tel", maxLength: 1, value: "",
+        dispatchEvent(event) { keys.push(event.type); }}));
     const document = {
         readyState: "loading",
         addEventListener(name, callback) {
             assert.equal(name, "DOMContentLoaded");
             ready = callback;
         },
+        getElementById(id) { return inputs[Number(id.slice(4)) - 1]; },
     };
     class Xhr extends EventTarget {
         send() { this.dispatchEvent(new Event("loadend")); }
@@ -30,9 +34,13 @@ function fixture(pageUrl = origin + "/boiling/index") {
     const sendBefore = Xhr.prototype.send, fetchBefore = win.fetch;
     vm.runInNewContext(source, {
         window: win, document, location: new URL(pageUrl), URL, XMLHttpRequest: Xhr,
+        KeyboardEvent: class { constructor(type) { this.type = type; } },
     });
     return {
-        messages, win, ready,
+        messages, win, ready, inputs, keys,
+        fill(code, documentId = messages[0]?.split(" ")[1]) {
+            win.HutWaterMonitor.onmessage({data: JSON.stringify({type: "fill_device_code", document: documentId, code})});
+        },
         events: () => messages.map(m => m.split(" ")[0]),
         untouched: () => sendBefore === Xhr.prototype.send && fetchBefore === win.fetch,
         xhr(url, body, status = 200, responseType = "json") {
@@ -51,6 +59,41 @@ test("failed and unrelated operations are silent", () => {
     page.xhr(origin + "/drink/endUse", success);
     page.xhr("https://example.invalid" + end, success);
     assert.deepEqual(page.messages, []);
+});
+
+test("saved code fills six fields and only opens the existing confirmation flow", () => {
+    const page = fixture(origin + "/waterpage/waterHomePage");
+    page.ready();
+    page.fill("001234");
+    assert.equal(page.inputs.map(i => i.value).join(""), "001234");
+    assert.deepEqual(page.keys, ["keyup"]);
+    assert.deepEqual(page.events(), ["page", "filled"]);
+    page.fill("001234");
+    assert.deepEqual(page.keys, ["keyup"]);
+    page.fill("005678");
+    assert.equal(page.inputs.map(i => i.value).join(""), "005678");
+});
+
+test("automatic fill preserves manual input and rejects stale or invalid messages", () => {
+    const page = fixture(origin + "/waterpage/waterHomePage");
+    page.ready();
+    page.fill("001234", "another-document");
+    page.fill("12345");
+    page.fill("１２３４５６");
+    assert.deepEqual(page.keys, []);
+    page.inputs[0].value = "9";
+    page.fill("001234");
+    assert.equal(page.inputs[0].value, "9");
+    assert.equal(page.inputs[1].value, "");
+    assert.deepEqual(page.keys, []);
+});
+
+test("automatic fill does not alter other water pages", () => {
+    const page = fixture(origin + "/waterpage/waterUsingPage");
+    page.ready();
+    page.fill("001234");
+    assert.deepEqual(page.keys, []);
+    assert.equal(page.inputs.map(i => i.value).join(""), "");
 });
 
 test("the current waterpage route reports entry and successful operations", () => {

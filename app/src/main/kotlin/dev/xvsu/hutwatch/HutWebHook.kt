@@ -10,12 +10,14 @@ import android.os.Bundle
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.webkit.WebMessageCompat
+import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import java.lang.reflect.Method
+import org.json.JSONObject
 
 internal object HutWebHook {
     private const val ORIGIN = "https://v8mobile.hut.edu.cn"
@@ -24,12 +26,22 @@ internal object HutWebHook {
 
     private class DocumentState(var id: String? = null)
 
-    private class WaterScreen(private val activity: Activity, private val query: HutBalanceQuery) {
+    private class WaterScreen(private val activity: Activity, private val query: HutBalanceQuery,
+        private val deviceCodes: DeviceCodeStore) {
         var view: WebView? = null
         private var active = false
         private var closed = false
         private var generation = 0
         private var card: BalanceCard? = null
+        private var documentId: String? = null
+        private var reply: JavaScriptReplyProxy? = null
+
+        fun page(source: WebView, id: String, proxy: JavaScriptReplyProxy) {
+            documentId = id
+            reply = proxy
+            enter(source)
+            fillDeviceCode()
+        }
 
         fun enter(source: WebView) {
             view = source
@@ -48,9 +60,21 @@ internal object HutWebHook {
             refresh()
         }
 
+        fun navigating(source: WebView) {
+            if (view === source) {
+                reply = null
+                documentId = null
+            }
+        }
+
         fun resume() {
             val source = view ?: return
-            source.post { if (source.isShown && isWaterPage(source.url)) enter(source) }
+            source.post {
+                if (source.isShown && isWaterPage(source.url)) {
+                    enter(source)
+                    fillDeviceCode()
+                }
+            }
         }
 
         fun event(source: WebView, event: ShowerEvent) {
@@ -66,8 +90,21 @@ internal object HutWebHook {
         }
 
         private fun showCard() {
-            if (card == null) card = BalanceCard(activity.window.decorView) { closed = true }
+            if (card == null) card = BalanceCard(activity.window.decorView,
+                onClose = { closed = true }, onDeviceCodeSaved = ::fillDeviceCode)
             card?.show()
+        }
+
+        private fun fillDeviceCode() {
+            if (!active || !HookRuntime.enabled(Feature.AUTO_DEVICE_CODE)) return
+            val source = view ?: return
+            val url = source.url ?: return
+            if (!source.isShown || !isWaterPage(url) || Uri.parse(url).path != "/waterpage/waterHomePage") return
+            val code = deviceCodes.load() ?: return
+            if (code.length != 6 || !isValidDeviceCode(code)) return
+            val id = documentId ?: return
+            reply?.postMessage(JSONObject().put("type", "fill_device_code").put("document", id)
+                .put("code", code).toString())
         }
 
         private fun refresh() {
@@ -84,11 +121,12 @@ internal object HutWebHook {
 
     fun install(script: String, loader: ClassLoader, application: Application) {
         val balanceQuery = HutBalanceQuery(loader)
+        val deviceCodes = DeviceCodeStore(application)
         val screens = mutableMapOf<Activity, WaterScreen>()
         val observedClients = mutableSetOf<Method>()
         fun screen(view: WebView): WaterScreen? {
             val activity = view.context.activity() ?: return null
-            return screens.getOrPut(activity) { WaterScreen(activity, balanceQuery) }
+            return screens.getOrPut(activity) { WaterScreen(activity, balanceQuery, deviceCodes) }
         }
         fun observeNavigation(view: WebView) {
             val method = view.webViewClient.javaClass.getMethod("onPageStarted", WebView::class.java,
@@ -96,9 +134,11 @@ internal object HutWebHook {
             if (!observedClients.add(method)) return
             XposedBridge.hookMethod(method, afterMethod { call ->
                 val source = call.args[0] as WebView
-                if (XposedHelpers.getAdditionalInstanceField(source, INSTALLED) !is DocumentState) return@afterMethod
+                val document = XposedHelpers.getAdditionalInstanceField(source, INSTALLED) as? DocumentState ?: return@afterMethod
+                document.id = null
+                val owner = source.context.activity() ?: return@afterMethod
+                screens[owner]?.navigating(source)
                 if (!isWaterPage(call.args[1] as? String)) {
-                    val owner = source.context.activity() ?: return@afterMethod
                     screens[owner]?.takeIf { it.view === source }?.exit()
                 }
             })
@@ -130,7 +170,7 @@ internal object HutWebHook {
                     return
                 }
                 val document = DocumentState()
-                WebViewCompat.addWebMessageListener(view, "HutWaterMonitor", origins) { source, message, origin, mainFrame, _ ->
+                WebViewCompat.addWebMessageListener(view, "HutWaterMonitor", origins) { source, message, origin, mainFrame, proxy ->
                     if (!mainFrame || origin.toString().trimEnd('/') != ORIGIN ||
                         message.type != WebMessageCompat.TYPE_STRING || !isWaterPage(source.url)) return@addWebMessageListener
                     val parts = message.data?.split(' ') ?: return@addWebMessageListener
@@ -139,7 +179,11 @@ internal object HutWebHook {
                     when (parts[0]) {
                         "page" -> {
                             document.id = parts[1]
-                            current.enter(source)
+                            current.page(source, parts[1], proxy)
+                        }
+                        "filled" -> {
+                            val id = document.id ?: return@addWebMessageListener
+                            if (parts[1].startsWith("$id-")) HookRuntime.hit(HookPoint.DEVICE_CODE)
                         }
                         "start", "end" -> {
                             val id = document.id ?: return@addWebMessageListener
@@ -152,6 +196,7 @@ internal object HutWebHook {
                 WebViewCompat.addDocumentStartJavaScript(view, script, origins)
                 HookRuntime.installed(HookPoint.RESULT)
                 HookRuntime.installed(HookPoint.BALANCE)
+                HookRuntime.installed(HookPoint.DEVICE_CODE)
                 XposedHelpers.setAdditionalInstanceField(view, INSTALLED, document)
             }
         }

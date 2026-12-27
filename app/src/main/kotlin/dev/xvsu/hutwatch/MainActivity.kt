@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun SettingsPage(version: Int, openDetails: (String) -> Unit) {
         val switches = remember(version) {
-            Feature.entries.associateWith { preferences.getBoolean(it.key, true) }
+            Feature.entries.associateWith { preferences.getBoolean(it.key, it.defaultEnabled) }
         }
         NukePageScaffold(
             title = getString(R.string.app_name),
@@ -168,6 +168,9 @@ class MainActivity : ComponentActivity() {
                     FeatureSwitch("修复小程序启动", "调整原生库加载与重置顺序", Feature.WEEX, switches.getValue(Feature.WEEX))
                     NukeDivider()
                     DeviceCodePreference(version)
+                    NukeDivider()
+                    FeatureSwitch("自动填入设备码", "进入热水首页时填入已保存的六码，默认关闭",
+                        Feature.AUTO_DEVICE_CODE, switches.getValue(Feature.AUTO_DEVICE_CODE))
                 }
             }
             for ((route, title, description) in listOf(

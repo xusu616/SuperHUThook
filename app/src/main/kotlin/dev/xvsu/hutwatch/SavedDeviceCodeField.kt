@@ -18,7 +18,7 @@ import android.widget.Toast
 
 @SuppressLint("ClickableViewAccessibility")
 internal class SavedDeviceCodeField(context: Context, primary: Int, secondary: Int, container: Int,
-    private val onEditingChanged: (Boolean) -> Unit) : LinearLayout(context) {
+    private val onEditingChanged: (Boolean) -> Unit, private val onSaved: () -> Unit) : LinearLayout(context) {
     private val store = DeviceCodeStore(context)
     private var savedCode = ""
     private var replacing = false
@@ -79,7 +79,10 @@ internal class SavedDeviceCodeField(context: Context, primary: Int, secondary: I
                 }
                 hint.text = "保存中…"
                 store.save(value) { saved ->
-                    if (saved) savedCode = value
+                    if (saved) {
+                        savedCode = value
+                        onSaved()
+                    }
                     if (input.text.toString() == value) hint.text = when {
                         !saved -> "保存失败"
                         value.isEmpty() -> "未保存"

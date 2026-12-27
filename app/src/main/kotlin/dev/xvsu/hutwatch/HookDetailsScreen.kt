@@ -142,6 +142,7 @@ private fun ResultRow(record: HookRecord, category: String) {
 private val HookPoint.hookedTypes: List<String> get() = when (this) {
     HookPoint.WEB -> listOf("android.webkit.WebView", "android.webkit.WebViewClient")
     HookPoint.RESULT -> listOf("androidx.webkit.WebViewCompat.WebMessageListener")
+    HookPoint.DEVICE_CODE -> listOf("androidx.webkit.JavaScriptReplyProxy")
     HookPoint.FLUTTER -> listOf("io.flutter.view.AccessibilityBridge", "io.flutter.embedding.engine.systemchannels.AccessibilityChannel")
     HookPoint.WEEX -> listOf("com.taobao.weex.bridge.WXBridgeManager")
     HookPoint.BALANCE -> emptyList()
