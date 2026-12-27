@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
             Box(Modifier.weight(1f)) {
                 NavHost(navController = nav, startDestination = "settings",
                     enterTransition = {
-                        slideInHorizontally(spring(dampingRatio = 0.6f, stiffness = 150f)) { width ->
+                        slideInHorizontally(animationSpec = spring(dampingRatio = 0.8f, stiffness = 200f)) { width ->
                             width * if (targetState.pageOrder() >= initialState.pageOrder()) 1 else -1
                         }
                     }, exitTransition = {
