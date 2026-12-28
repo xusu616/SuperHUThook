@@ -20,12 +20,14 @@ import android.widget.ImageView
 import android.widget.TextView
 import java.util.WeakHashMap
 
-internal class HutPageSurface(private val root: ViewGroup, private val web: HutWebAppearance, private val tabs: HutTabBar) {
+internal class HutPageSurface(private val root: ViewGroup, private val web: HutWebAppearance, private val tabs: HutTabBar,
+    private val profiles: HutProfileAppearance) {
     private data class Replacement<T>(val original: T, val applied: T)
     private val fills = WeakHashMap<View, Replacement<Drawable>>()
     private val inks = WeakHashMap<TextView, Replacement<ColorStateList>>()
     private val browsers = WeakHashMap<WebView, Boolean>()
     private val tabBars = WeakHashMap<View, Boolean>()
+    private val profileViews = WeakHashMap<ViewGroup, Boolean>()
     private val onLayout = ViewTreeObserver.OnGlobalLayoutListener { styleTree(root) }
     private var originalRoot: Drawable? = null
     private var backdrop: PageBackdrop? = null
@@ -67,9 +69,11 @@ internal class HutPageSurface(private val root: ViewGroup, private val web: HutW
         for ((view, swap) in fills) if (view.background === swap.applied) view.replacePaint(swap.original)
         for ((view, swap) in inks) if (view.textColors === swap.applied) view.setTextColor(swap.original)
         for (view in tabBars.keys) tabs.update(view, false)
+        for (view in profileViews.keys) profiles.clear(view)
         fills.clear()
         inks.clear()
         tabBars.clear()
+        profileViews.clear()
         originalRoot = null
     }
 
@@ -82,6 +86,7 @@ internal class HutPageSurface(private val root: ViewGroup, private val web: HutW
     fun dispose() {
         root.viewTreeObserver.removeOnGlobalLayoutListener(onLayout)
         for (view in browsers.keys) web.forget(view)
+        for (view in profileViews.keys) profiles.forget(view)
     }
 
     private fun styleTree(view: View) {
@@ -93,6 +98,10 @@ internal class HutPageSurface(private val root: ViewGroup, private val web: HutW
         }
         if (layer == null) {
             if (view is ViewGroup) for (index in 0 until view.childCount) styleTree(view.getChildAt(index))
+            return
+        }
+        if (view is ViewGroup && profiles.apply(view, layer)) {
+            profileViews[view] = true
             return
         }
         if (tabs.isBar(view)) {
@@ -194,7 +203,7 @@ internal fun isPaper(color: Int): Boolean {
     return Color.alpha(color) >= 224 && low >= 230 && high - low <= 16
 }
 
-private fun isDarkInk(color: Int): Boolean {
+internal fun isDarkInk(color: Int): Boolean {
     val low = minOf(Color.red(color), Color.green(color), Color.blue(color))
     val high = maxOf(Color.red(color), Color.green(color), Color.blue(color))
     return Color.alpha(color) > 0 && high < 192 && high - low <= 40

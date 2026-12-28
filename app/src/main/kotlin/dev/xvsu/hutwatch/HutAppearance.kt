@@ -18,6 +18,7 @@ internal class HutAppearance(private val app: Application, script: String, loade
     ComponentCallbacks {
     private val web = HutWebAppearance(script)
     private val tabs = HutTabBar(loader)
+    private val profiles = HutProfileAppearance(loader)
     private val screens = mutableMapOf<Activity, HutPageSurface>()
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -84,7 +85,7 @@ internal class HutAppearance(private val app: Application, script: String, loade
 
     override fun onActivityResumed(activity: Activity) {
         val root = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val screen = screens.getOrPut(activity) { HutPageSurface(root, web, tabs) }
+        val screen = screens.getOrPut(activity) { HutPageSurface(root, web, tabs, profiles) }
         refresh()
         screen.resume()
     }
