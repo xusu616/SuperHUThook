@@ -6,7 +6,6 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
-import android.net.Uri
 import android.text.Layout
 import android.view.View
 import android.view.ViewGroup
@@ -26,8 +25,7 @@ internal class HutProfileAppearance(loader: ClassLoader) {
     fun apply(view: ViewGroup, appearance: PageBackdrop): Boolean {
         val api = sdk ?: return false
         if (!api.wrapper.isInstance(view)) return false
-        val path = (api.source.invoke(view) as? String)?.let { Uri.parse(it).path }
-        if (path == null || !("/" + path.trimStart('/')).endsWith("/pages/myInfo/myInfo.js")) {
+        if (!isHutProfileScript(api.source.invoke(view) as? String)) {
             clear(view)
             return false
         }

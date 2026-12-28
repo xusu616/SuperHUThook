@@ -48,6 +48,9 @@ class HookEntry : IXposedHookLoadPackage, IXposedHookZygoteInit {
                     install(HookPoint.APPEARANCE) {
                         HutAppearance(application, asset("hut-appearance.js"), param.classLoader).install()
                     }
+                    install(HookPoint.PROFILE_AVATAR) {
+                        HutAvatarHook.install(param.classLoader, asset("hut-profile-avatar.js"))
+                    }
                     install(HookPoint.WEB) { HutWebHook.install(asset("hut-water.js"), param.classLoader, application) }
                 }
             }
