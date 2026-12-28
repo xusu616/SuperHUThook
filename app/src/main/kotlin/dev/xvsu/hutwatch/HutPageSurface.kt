@@ -20,7 +20,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import java.util.WeakHashMap
 
-internal class HutPageSurface(private val root: ViewGroup, private val web: HutWebAppearance, private val tabs: HutTabBar,
+internal class HutPageSurface(val root: ViewGroup, private val web: HutWebAppearance, private val tabs: HutTabBar,
     private val profiles: HutProfileAppearance) {
     private data class Replacement<T>(val original: T, val applied: T)
     private val fills = WeakHashMap<View, Replacement<Drawable>>()

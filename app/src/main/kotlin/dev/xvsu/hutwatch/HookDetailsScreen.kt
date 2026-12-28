@@ -167,6 +167,7 @@ private val HookPoint.hookedTypes: List<String> get() = when (this) {
     HookPoint.RESULT -> listOf("androidx.webkit.WebViewCompat.WebMessageListener")
     HookPoint.DEVICE_CODE -> listOf("androidx.webkit.JavaScriptReplyProxy")
     HookPoint.APPEARANCE -> listOf("android.app.Activity", "android.view.ViewGroup", "android.webkit.WebView")
+    HookPoint.THEME_RECREATION -> listOf("io.dcloud.feature.sdk.multi.DCUniMPActivity0")
     HookPoint.FLUTTER -> listOf("io.flutter.view.AccessibilityBridge", "io.flutter.embedding.engine.systemchannels.AccessibilityChannel")
     HookPoint.WEEX -> listOf("com.taobao.weex.bridge.WXBridgeManager")
     HookPoint.BALANCE -> emptyList()

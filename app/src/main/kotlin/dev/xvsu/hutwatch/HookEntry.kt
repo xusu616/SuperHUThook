@@ -38,6 +38,10 @@ class HookEntry : IXposedHookLoadPackage, IXposedHookZygoteInit {
             HUT -> {
                 if (param.processName.startsWith("$HUT:unimp")) {
                     install(HookPoint.WEEX) { WeexStartupHook.install(param.classLoader) }
+                    val slot = param.processName.removePrefix("$HUT:unimp").toIntOrNull()
+                    if (slot != null) install(HookPoint.THEME_RECREATION) {
+                        HutThemeLifecycleHook.install(param.classLoader, slot)
+                    }
                 }
                 ZipFile(modulePath).use { apk ->
                     fun asset(name: String) = apk.getInputStream(apk.getEntry("assets/$name")).bufferedReader().use { it.readText() }

@@ -166,6 +166,10 @@ function hutAppearance(mode, disableRefresh = false, hasWallpaper = false) {
     pending.add(document.documentElement);
     update();
     const observer = new MutationObserver(records => {
+        if (!style.isConnected && document.documentElement) {
+            (document.head || document.documentElement).appendChild(style);
+            pending.add(document.documentElement);
+        }
         for (const record of records) {
             if (record.type === "attributes") {
                 pending.add(record.target);
@@ -180,7 +184,7 @@ function hutAppearance(mode, disableRefresh = false, hasWallpaper = false) {
         }
         if (pending.size && !frame) frame = requestAnimationFrame(update);
     });
-    observer.observe(document.documentElement, {
+    observer.observe(document, {
         subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style"]
     });
     window[key] = {mode, disableRefresh, hasWallpaper, style, stop() {

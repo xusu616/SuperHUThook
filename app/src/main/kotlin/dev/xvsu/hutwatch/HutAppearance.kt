@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.Application
 import android.content.ComponentCallbacks
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
@@ -55,9 +54,11 @@ internal class HutAppearance(private val app: Application, script: String, loade
     }
 
     private fun refresh() {
-        val night = nightEnabled && Resources.getSystem().configuration.uiMode and
-            Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        for (screen in screens.values) screen.update(bitmap, opacity, night, if (night) nightScrim else 0, disableServiceRefresh)
+        for ((activity, screen) in screens) {
+            val night = nightEnabled && activity.resources.configuration.uiMode and
+                Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+            screen.update(bitmap, opacity, night, if (night) nightScrim else 0, disableServiceRefresh)
+        }
         val name = selected ?: return
         if (bitmap != null || loading || screens.isEmpty()) return
         loading = true
@@ -85,21 +86,31 @@ internal class HutAppearance(private val app: Application, script: String, loade
 
     override fun onActivityResumed(activity: Activity) {
         val root = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val screen = screens.getOrPut(activity) { HutPageSurface(root, web, tabs, profiles) }
+        val previous = screens[activity]
+        val screen = if (previous?.root === root) previous else {
+            previous?.dispose()
+            HutPageSurface(root, web, tabs, profiles).also { screens[activity] = it }
+        }
         refresh()
         screen.resume()
     }
 
     override fun onActivityDestroyed(activity: Activity) {
         screens.remove(activity)?.dispose()
-        if (screens.isEmpty()) {
+        if (screens.isEmpty() && !activity.isChangingConfigurations) {
             generation++
             loading = false
             bitmap = null
         }
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) = refresh()
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        // Application callbacks can run before the host applies the new configuration to its Activities.
+        main.post {
+            refresh()
+            for (screen in screens.values) screen.resume()
+        }
+    }
     override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
     override fun onActivityStarted(activity: Activity) = Unit
