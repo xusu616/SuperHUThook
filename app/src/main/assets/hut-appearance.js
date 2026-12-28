@@ -37,6 +37,18 @@ function hutAppearance(mode, disableRefresh = false, hasWallpaper = false) {
                 ${serviceRefresh}, ${serviceRefresh} > .data-page[data-v-27ce4d95],
                 ${serviceRefresh} .services-all, .main-box-service .top-box,
                 .dayTable:has(.calendar_body) { background-color: transparent !important }`;
+            const grid = ".m-content[data-v-7df90d44] :is(.dayTable[data-v-08137ca4], .dayTable[data-v-1c882ed9])";
+            const gridLine = mode === 2 ? "rgba(220, 225, 235, .24)" : "rgba(89, 97, 110, .22)";
+            // The stock quarter-hour rules are white-on-white. Preserve their space with a transparent stroke.
+            style.textContent += `
+                ${grid} .cal_tr:not(.hasTime) > .right_content { border-top-color: transparent !important }
+                ${grid} .cal_tr.hasTime > .right_content { border-top-color: ${gridLine} !important }
+                ${grid}, ${grid} .calendar_column_week {
+                    border-color: ${gridLine} !important;
+                }
+                ${grid} .calendar_column_week:nth-child(2n) {
+                    background-color: rgba(127, 132, 142, .06) !important;
+                }`;
             if (hasWallpaper) {
                 const timetable = ".m-calendar[data-v-7df90d44]:has(.m-content[data-v-7df90d44] .dayTable)";
                 // Only the Messages shell and the day/week timetable layers cover the wallpaper.
