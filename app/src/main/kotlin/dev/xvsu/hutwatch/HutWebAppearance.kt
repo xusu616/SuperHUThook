@@ -13,13 +13,17 @@ import java.lang.reflect.Method
 import java.util.WeakHashMap
 
 internal class HutWebAppearance(private val script: String) {
+    private data class Options(val mode: Int, val disableRefresh: Boolean)
+
     private class Page {
         var background = Color.WHITE // WebView's default renderer background.
         var layer: PageBackdrop? = null
         var appliedFrom: PageBackdrop? = null
         var originalFill: Drawable? = null
         var webFill: PageBackdrop? = null
-        var mode = 0
+        var options = Options(0, false)
+        var applied = Options(0, false)
+        var transparentRenderer = false
         var client: Class<*>? = null
         var writing = false
         var registration: ScriptHandler? = null
@@ -35,12 +39,12 @@ internal class HutWebAppearance(private val script: String) {
                 val page = pages.getOrPut(param.thisObject as WebView) { Page() }
                 if (page.writing) return
                 page.background = param.args[0] as Int
-                if (page.mode != 0 && isPaper(page.background)) param.args[0] = Color.TRANSPARENT
+                if (page.transparentRenderer && isPaper(page.background)) param.args[0] = Color.TRANSPARENT
             }
         })
     }
 
-    fun apply(view: WebView, layer: PageBackdrop) {
+    fun apply(view: WebView, layer: PageBackdrop?, disableRefresh: Boolean) {
         val page = pages.getOrPut(view) { Page() }
         val client = view.webViewClient.javaClass
         if (client !== page.client) {
@@ -49,16 +53,22 @@ internal class HutWebAppearance(private val script: String) {
             if (finished.add(method)) XposedBridge.hookMethod(method, afterMethod { call ->
                 val source = call.args[0] as WebView
                 val current = pages[source] ?: return@afterMethod
-                if (current.layer != null) render(source, current, newDocument = true)
+                render(source, current, newDocument = true)
             })
         }
         page.layer = layer
+        configure(view, page, Options(when {
+            layer == null -> 0
+            layer.night -> 2
+            else -> 1
+        }, disableRefresh))
         render(view, page, newDocument = false)
     }
 
     fun clear(view: WebView) {
         val page = pages[view] ?: return
         page.layer = null
+        configure(view, page, Options(0, false))
         render(view, page, newDocument = false)
     }
 
@@ -69,6 +79,19 @@ internal class HutWebAppearance(private val script: String) {
 
     fun forget(view: WebView) {
         pages.remove(view)
+    }
+
+    private fun javascript(options: Options) = "($script)(${options.mode},${options.disableRefresh})"
+
+    private fun configure(view: WebView, page: Page, options: Options) {
+        if (options == page.options) return
+        page.options = options
+        page.registration?.remove()
+        page.registration = if ((options.mode != 0 || options.disableRefresh) &&
+            WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            // The script checks the main frame and the exact school/UniApp page origin itself.
+            WebViewCompat.addDocumentStartJavaScript(view, javascript(options), setOf("*"))
+        } else null
     }
 
     private fun render(view: WebView, page: Page, newDocument: Boolean) {
@@ -92,29 +115,20 @@ internal class HutWebAppearance(private val script: String) {
             page.webFill = null
             page.appliedFrom = null
         }
-        val mode = when {
-            (!school && !localUniPage) || layer == null -> 0
-            layer.night -> 2
-            else -> 1
-        }
-        val oldMode = page.mode
-        if (mode != oldMode) {
-            page.registration?.remove()
-            page.registration = if (mode != 0 && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                // The script checks the main frame and the exact school/UniApp page origin itself.
-                WebViewCompat.addDocumentStartJavaScript(view, "($script)($mode)", setOf("*"))
-            } else null
-        }
-        if (mode == oldMode && (!newDocument || mode == 0)) return
-        if (newDocument || (mode == 0) != (oldMode == 0)) {
+        val options = if (school || localUniPage) page.options else Options(0, false)
+        val transparentRenderer = options.mode != 0
+        if (transparentRenderer != page.transparentRenderer || newDocument && transparentRenderer) {
+            page.transparentRenderer = transparentRenderer
             page.writing = true
             try {
-                view.setBackgroundColor(if (mode != 0 && isPaper(page.background)) Color.TRANSPARENT else page.background)
+                view.setBackgroundColor(if (transparentRenderer && isPaper(page.background)) Color.TRANSPARENT else page.background)
             } finally {
                 page.writing = false
             }
         }
-        page.mode = mode
-        if ((school || localUniPage) && view.settings.javaScriptEnabled) view.evaluateJavascript("($script)($mode)", null)
+        if ((newDocument || options != page.applied) && (school || localUniPage) && view.settings.javaScriptEnabled) {
+            view.evaluateJavascript(javascript(options), null)
+        }
+        page.applied = options
     }
 }

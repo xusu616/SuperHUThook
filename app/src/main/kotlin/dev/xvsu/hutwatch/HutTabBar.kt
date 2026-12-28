@@ -8,7 +8,6 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.TextView
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import java.lang.reflect.Field
@@ -18,7 +17,6 @@ internal class HutTabBar(private val loader: ClassLoader) {
     private val active = WeakHashMap<ViewGroup, Boolean>()
     private val darkFills = WeakHashMap<Drawable, Boolean>()
     private val originalFilters = WeakHashMap<ImageView, ColorFilter?>()
-    private val serviceFrames = WeakHashMap<View, Boolean>()
     private val darkPaint = Paint().apply { color = 0xFF202124.toInt() }
     private val invert = ColorMatrixColorFilter(floatArrayOf(
         -1f, 0f, 0f, 0f, 255f,
@@ -38,10 +36,9 @@ internal class HutTabBar(private val loader: ClassLoader) {
             selectedField = barClass.getField("o")
             itemsField = barClass.getField("r")
             installTabColors()
-            installServiceRefresh()
         } catch (error: ReflectiveOperationException) {
             HookRuntime.error(HookPoint.APPEARANCE, error)
-            hookLog("当前智慧工大版本的底栏或刷新容器无法适配", ModuleLogLevel.WARN)
+            hookLog("当前智慧工大版本的底栏无法适配", ModuleLogLevel.WARN)
         }
     }
 
@@ -64,36 +61,6 @@ internal class HutTabBar(private val loader: ClassLoader) {
             })
         }
         colorsInstalled = true
-    }
-
-    private fun installServiceRefresh() {
-        val tabs = loader.loadClass("io.dcloud.common.core.ui.TabBarWebview")
-        val frame = loader.loadClass("io.dcloud.common.core.ui.b")
-        val barField = tabs.getField("mTabBar")
-        val mainView = frame.getMethod("obtainMainView")
-        XposedBridge.hookMethod(tabs.getMethod("tabItemActive", frame), afterMethod { call ->
-            val item = call.args[0] ?: return@afterMethod
-            val bar = barField.get(call.thisObject) as ViewGroup
-            val index = selectedIndex(bar) ?: return@afterMethod
-            val tab = items(bar).getOrNull(index) as? View ?: return@afterMethod
-            val title = tab.findViewById<TextView>(id(tab, "tabTV"))?.text
-            serviceFrames[mainView.invoke(item) as View] = title?.toString() == "服务中心"
-        })
-        val refresh = loader.loadClass("io.dcloud.common.adapter.ui.fresh.PullToRefreshBase")
-        val methods = listOf(refresh.getMethod("isPullRefreshEnabled"), refresh.getMethod("isPullLoadEnabled"))
-        for (method in methods) XposedBridge.hookMethod(method, object : XC_MethodHook() {
-            override fun beforeHookedMethod(param: MethodHookParam) {
-                if (!HookRuntime.enabled(Feature.DISABLE_SERVICE_REFRESH)) return
-                var view = param.thisObject as View
-                while (true) {
-                    if (serviceFrames[view] == true) {
-                        param.result = false
-                        return
-                    }
-                    view = view.parent as? View ?: return
-                }
-            }
-        })
     }
 
     fun isBar(view: View): Boolean = colorsInstalled && view.javaClass === barClass

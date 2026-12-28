@@ -1,26 +1,73 @@
-function hutAppearance(mode) {
+function hutAppearance(mode, disableRefresh = false) {
     if (window !== window.top) return;
     const school = /^https?:$/.test(location.protocol) && /(^|\.)hut\.edu\.cn$/i.test(location.hostname);
     const localUniPage = location.pathname.endsWith("/__uniappview.html") &&
         (location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1");
     if (!school && !localUniPage) return;
+    disableRefresh = localUniPage && disableRefresh;
     const key = Symbol.for("dev.xvsu.hutwatch.appearance");
-    if (window[key]?.mode === mode && window[key].style.isConnected) return;
+    if (window[key]?.mode === mode && window[key].disableRefresh === disableRefresh &&
+        window[key].style.isConnected) return;
     window[key]?.stop();
-    if (!mode) return;
+    if (!mode && !disableRefresh) return;
     if (!document.documentElement) {
-        document.addEventListener("DOMContentLoaded", () => hutAppearance(mode), {once: true});
+        document.addEventListener("DOMContentLoaded", () => hutAppearance(mode, disableRefresh), {once: true});
         return;
     }
 
     const mark = "data-hutwatch-tone";
+    const serviceRefresh = ".main-box-service .main-page[data-v-27ce4d95]";
     const style = document.createElement("style");
-    style.textContent = `[${mark}~="paper"] { background-color: transparent !important }
-        [${mark}~="ink"] { color: white !important }`;
+    if (mode) {
+        style.textContent = `[${mark}~="paper"] { background-color: transparent !important }
+            [${mark}~="panel"] { background-color: #202124 !important }
+            [${mark}~="ink"] { color: white !important }`;
+        if (localUniPage) {
+            // These page and refresh layers paint independently of their visible geometry.
+            style.textContent += `
+                .main-box[data-v-df0e8866], .bg[data-v-df0e8866], .status-bar-fixedbg[data-v-df0e8866],
+                .main-box-new-bg[data-v-df0e8866], .main-box-wrap[data-v-df0e8866],
+                .main-page[data-v-27ce4d95]:has(.main-box[data-v-df0e8866]),
+                .data-page[data-v-27ce4d95]:has(.main-box[data-v-df0e8866]) {
+                    background-color: transparent !important; background-image: none !important;
+                }
+                .striped-bg[data-v-df0e8866], .tail-square-bg[data-v-df0e8866] { visibility: hidden !important }
+                ${serviceRefresh}, ${serviceRefresh} > .data-page[data-v-27ce4d95],
+                ${serviceRefresh} .services-all, .main-box-service .top-box,
+                .dayTable:has(.calendar_body) { background-color: transparent !important }`;
+        }
+    }
     (document.head || document.documentElement).appendChild(style);
     const pending = new Set();
+    const gestureListeners = new AbortController();
+    const guarded = new WeakSet();
     let frame = 0;
     let paint = new WeakMap();
+
+    function guardRefresh() {
+        if (!disableRefresh) return;
+        for (const refresh of document.querySelectorAll(serviceRefresh)) {
+            if (!guarded.has(refresh)) {
+                guarded.add(refresh);
+                for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
+                    refresh.addEventListener(type, event => {
+                        if (event.target === refresh) event.stopImmediatePropagation();
+                    }, {capture: true, passive: true, signal: gestureListeners.signal});
+                }
+            }
+            // Stop at the component boundary after the list's own handlers have run.
+            // Without preventDefault the browser still scrolls and dispatches clicks.
+            for (const child of refresh.children) {
+                if (guarded.has(child)) continue;
+                guarded.add(child);
+                for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
+                    child.addEventListener(type, event => {
+                        if (child.parentElement?.matches(serviceRefresh)) event.stopPropagation();
+                    }, {passive: true, signal: gestureListeners.signal});
+                }
+            }
+        }
+    }
 
     function channels(color) {
         const match = /^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(color);
@@ -46,7 +93,7 @@ function hutAppearance(mode) {
         for (let node = el; node; node = node.parentElement) {
             const entry = paint.get(node);
             if (!entry) continue;
-            if (entry.paper) return true;
+            if (entry.panel) return true;
             if (entry.opaque) return entry.dark;
         }
         return true;
@@ -54,6 +101,11 @@ function hutAppearance(mode) {
 
     function update() {
         frame = 0;
+        guardRefresh();
+        if (!mode) {
+            pending.clear();
+            return;
+        }
         const elements = new Set();
         for (const tree of pending) {
             if (!tree.isConnected) continue;
@@ -69,15 +121,17 @@ function hutAppearance(mode) {
             const bg = channels(css.backgroundColor);
             const ink = mode === 2 && channels(css.color);
             const opaque = bg && bg.alpha >= .88;
-            const paper = opaque && bg.low >= 230 && bg.high - bg.low <= 16 &&
-                css.backgroundImage === "none" && fillsPage(el);
-            paint.set(el, {paper, opaque, dark: opaque && bg.high < 96});
+            const lightFill = opaque && bg.low >= 230 && bg.high - bg.low <= 20 && css.backgroundImage === "none";
+            const paper = lightFill && fillsPage(el);
+            const panel = mode === 2 && lightFill && !paper;
+            paint.set(el, {paper, panel, opaque: opaque && !paper, dark: opaque && bg.high < 96});
             const drawsText = el.matches("input, textarea, select") ||
                 Array.from(el.childNodes).some(node => node.nodeType === 3 && node.textContent.trim());
             changes.push([el, drawsText && ink && ink.alpha > 0 && ink.high < 192 && ink.high - ink.low <= 40]);
         }
         for (const [el, ink] of changes) {
-            const marks = [paint.get(el).paper && "paper", ink && darkCanvas(el) && "ink"].filter(Boolean);
+            const entry = paint.get(el);
+            const marks = [entry.paper && "paper", entry.panel && "panel", ink && darkCanvas(el) && "ink"].filter(Boolean);
             if (marks.length) el.setAttribute(mark, marks.join(" "));
         }
     }
@@ -102,9 +156,10 @@ function hutAppearance(mode) {
     observer.observe(document.documentElement, {
         subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style"]
     });
-    window[key] = {mode, style, stop() {
+    window[key] = {mode, disableRefresh, style, stop() {
         observer.disconnect();
         cancelAnimationFrame(frame);
+        gestureListeners.abort();
         style.remove();
         paint = new WeakMap();
         for (const el of document.querySelectorAll("[" + mark + "]")) el.removeAttribute(mark);

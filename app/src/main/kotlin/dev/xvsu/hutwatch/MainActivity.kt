@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity() {
                     FeatureSwitch("小程序启动优化", "原生库就绪后再重置 Weex，关闭后使用智慧工大原有的启动顺序",
                         Feature.WEEX, switches.getValue(Feature.WEEX))
                     NukeDivider()
-                    FeatureSwitch("关闭服务中心手势刷新", "保留列表滑动，停用服务中心边缘上拉及下拉刷新",
+                    FeatureSwitch("关闭服务中心手势刷新", "停用服务中心列表的下拉刷新，保留滑动和点按",
                         Feature.DISABLE_SERVICE_REFRESH, switches.getValue(Feature.DISABLE_SERVICE_REFRESH))
                     NukeDivider()
                     DeviceCodePreference(version)

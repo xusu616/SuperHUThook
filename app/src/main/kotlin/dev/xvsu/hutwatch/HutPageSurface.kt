@@ -16,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.webkit.WebView
+import android.widget.ImageView
 import android.widget.TextView
 import java.util.WeakHashMap
 
@@ -28,40 +29,52 @@ internal class HutPageSurface(private val root: ViewGroup, private val web: HutW
     private val onLayout = ViewTreeObserver.OnGlobalLayoutListener { styleTree(root) }
     private var originalRoot: Drawable? = null
     private var backdrop: PageBackdrop? = null
+    private var disableServiceRefresh = false
+    private var observing = false
 
-    fun update(image: Bitmap?, opacity: Int, night: Boolean, nightScrim: Int) {
+    fun update(image: Bitmap?, opacity: Int, night: Boolean, nightScrim: Int, disableRefresh: Boolean) {
         val previous = backdrop
-        if (image == null && !night) {
-            if (previous == null) return
-            root.viewTreeObserver.removeOnGlobalLayoutListener(onLayout)
-            if (root.background === previous) root.replacePaint(originalRoot)
-            for ((view, swap) in fills) if (view.background === swap.applied && swap.applied.fill() == Color.TRANSPARENT)
-                view.replacePaint(swap.original)
-            for ((view, swap) in inks) if (view.textColors === swap.applied) view.setTextColor(swap.original)
-            for (view in browsers.keys) web.clear(view)
-            for (view in tabBars.keys) tabs.update(view, false)
-            fills.clear()
-            inks.clear()
-            browsers.clear()
-            tabBars.clear()
-            originalRoot = null
+        val refreshChanged = disableServiceRefresh != disableRefresh
+        disableServiceRefresh = disableRefresh
+        val paint = image != null || night
+        if (!paint && previous != null) {
+            clearPaint(previous)
             backdrop = null
+        } else if (paint && (previous == null || previous.image !== image || previous.night != night ||
+                previous.imageOpacity != opacity || previous.nightScrim != nightScrim)) {
+            if (previous == null || root.background !== previous) originalRoot = root.background
+            backdrop = PageBackdrop(image, opacity, night, nightScrim)
+            root.replacePaint(backdrop)
+            if (previous == null) HookRuntime.hit(HookPoint.APPEARANCE)
+        }
+        if (!paint && !disableRefresh) {
+            if (!observing) return
+            root.viewTreeObserver.removeOnGlobalLayoutListener(onLayout)
+            observing = false
+            for (view in browsers.keys) web.clear(view)
+            browsers.clear()
             return
         }
-        if (previous?.image === image && previous?.night == night && previous.imageOpacity == opacity &&
-            previous.nightScrim == nightScrim) return
-        if (previous == null) {
+        if (!observing) {
             root.viewTreeObserver.addOnGlobalLayoutListener(onLayout)
-            HookRuntime.hit(HookPoint.APPEARANCE)
+            observing = true
         }
-        if (previous == null || root.background !== previous) originalRoot = root.background
-        backdrop = PageBackdrop(image, opacity, night, nightScrim)
-        root.replacePaint(backdrop)
-        styleTree(root)
+        if (backdrop !== previous || refreshChanged) styleTree(root)
+    }
+
+    private fun clearPaint(previous: PageBackdrop) {
+        if (root.background === previous) root.replacePaint(originalRoot)
+        for ((view, swap) in fills) if (view.background === swap.applied) view.replacePaint(swap.original)
+        for ((view, swap) in inks) if (view.textColors === swap.applied) view.setTextColor(swap.original)
+        for (view in tabBars.keys) tabs.update(view, false)
+        fills.clear()
+        inks.clear()
+        tabBars.clear()
+        originalRoot = null
     }
 
     fun resume() {
-        if (backdrop == null) return
+        if (!observing) return
         styleTree(root)
         for (view in browsers.keys) web.resume(view)
     }
@@ -72,10 +85,14 @@ internal class HutPageSurface(private val root: ViewGroup, private val web: HutW
     }
 
     private fun styleTree(view: View) {
-        val layer = backdrop ?: return
+        val layer = backdrop
         if (view is WebView) {
             browsers[view] = true
-            web.apply(view, layer)
+            web.apply(view, layer, disableServiceRefresh)
+            return
+        }
+        if (layer == null) {
+            if (view is ViewGroup) for (index in 0 until view.childCount) styleTree(view.getChildAt(index))
             return
         }
         if (tabs.isBar(view)) {
@@ -87,29 +104,39 @@ internal class HutPageSurface(private val root: ViewGroup, private val web: HutW
                 originalRoot = view.background
                 view.replacePaint(layer)
             }
-        } else if (view is ViewGroup && view.width >= root.width * .9f &&
-            view.height >= root.height * .65f && !tabs.isBar(view)) {
-            clearPaperFill(view)
+        } else if (view !is ImageView && !tabs.isBar(view)) {
+            val pageFill = view is ViewGroup && root.width > 0 && view.width >= root.width * .9f &&
+                view.height >= root.height * .65f
+            updatePaperFill(view, pageFill, layer.night)
         }
         if (view is TextView) updateInk(view, layer.night && onDarkSurface(view))
         if (view is ViewGroup) for (index in 0 until view.childCount) styleTree(view.getChildAt(index))
     }
 
-    private fun clearPaperFill(view: View) {
+    private fun updatePaperFill(view: View, pageFill: Boolean, night: Boolean) {
         val current = view.background ?: return
-        val color = current.fill() ?: return
+        val previous = fills[view]
+        val original = if (previous?.applied === current) previous.original else current
+        val color = original.fill() ?: return
         if (!isPaper(color)) return
-        val transparent = when (current) {
-            is ColorDrawable -> ColorDrawable(Color.TRANSPARENT)
+        if (!pageFill && !night) {
+            if (current !== original) view.replacePaint(original)
+            fills.remove(view)
+            return
+        }
+        val target = if (pageFill) Color.TRANSPARENT else 0xFF202124.toInt()
+        if (current !== original && current.fill() == target) return
+        val replacement = when (original) {
+            is ColorDrawable -> ColorDrawable(target)
             is GradientDrawable -> {
-                val copy = current.constantState?.newDrawable(view.resources)?.mutate() as? GradientDrawable ?: return
-                copy.setColor(Color.TRANSPARENT)
+                val copy = original.constantState?.newDrawable(view.resources)?.mutate() as? GradientDrawable ?: return
+                copy.setColor(target)
                 copy
             }
             else -> return
         }
-        fills[view] = Replacement(current, transparent)
-        view.replacePaint(transparent)
+        fills[view] = Replacement(original, replacement)
+        view.replacePaint(replacement)
     }
 
     private fun updateInk(view: TextView, night: Boolean) {
@@ -133,7 +160,7 @@ internal class HutPageSurface(private val root: ViewGroup, private val web: HutW
         while (view != null && view !== root) {
             if (tabs.isBar(view)) return true
             val fill = view.background?.fill()
-            if (fill != null && Color.alpha(fill) >= 224) return !isPaper(fill)
+            if (fill != null && Color.alpha(fill) >= 224) return Color.luminance(fill) < .22f
             view = view.parent as? View
         }
         return true
@@ -148,7 +175,11 @@ internal fun View.replacePaint(drawable: Drawable?) {
     val top = paddingTop
     val bottom = paddingBottom
     background = drawable
-    if (relative) setPaddingRelative(first, top, last, bottom) else setPadding(first, top, last, bottom)
+    val changed = paddingTop != top || paddingBottom != bottom || isPaddingRelative != relative ||
+        (if (relative) paddingStart != first || paddingEnd != last else paddingLeft != first || paddingRight != last)
+    if (changed) {
+        if (relative) setPaddingRelative(first, top, last, bottom) else setPadding(first, top, last, bottom)
+    }
 }
 
 private fun Drawable.fill(): Int? = when (this) {

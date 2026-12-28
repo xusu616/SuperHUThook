@@ -28,6 +28,7 @@ internal class HutAppearance(private val app: Application, script: String, loade
     private var nightEnabled = false
     private var opacity = DEFAULT_OPACITY
     private var nightScrim = DEFAULT_NIGHT_SCRIM
+    private var disableServiceRefresh = false
 
     fun install() {
         web.install()
@@ -44,6 +45,7 @@ internal class HutAppearance(private val app: Application, script: String, loade
             nightEnabled = settings.getBoolean(Feature.HUT_NIGHT.key, Feature.HUT_NIGHT.defaultEnabled)
             opacity = settings.getInt(WALLPAPER_OPACITY, DEFAULT_OPACITY)
             nightScrim = settings.getInt(WALLPAPER_NIGHT_SCRIM, DEFAULT_NIGHT_SCRIM)
+            disableServiceRefresh = settings.getBoolean(Feature.DISABLE_SERVICE_REFRESH.key)
             refresh()
         }
         app.registerComponentCallbacks(this)
@@ -54,7 +56,7 @@ internal class HutAppearance(private val app: Application, script: String, loade
     private fun refresh() {
         val night = nightEnabled && Resources.getSystem().configuration.uiMode and
             Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        for (screen in screens.values) screen.update(bitmap, opacity, night, if (night) nightScrim else 0)
+        for (screen in screens.values) screen.update(bitmap, opacity, night, if (night) nightScrim else 0, disableServiceRefresh)
         val name = selected ?: return
         if (bitmap != null || loading || screens.isEmpty()) return
         loading = true
