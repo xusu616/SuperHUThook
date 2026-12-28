@@ -1,17 +1,19 @@
-function hutAppearance(mode, disableRefresh = false) {
+function hutAppearance(mode, disableRefresh = false, hasWallpaper = false) {
     if (window !== window.top) return;
     const school = /^https?:$/.test(location.protocol) && /(^|\.)hut\.edu\.cn$/i.test(location.hostname);
     const localUniPage = location.pathname.endsWith("/__uniappview.html") &&
         (location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1");
     if (!school && !localUniPage) return;
     disableRefresh = localUniPage && disableRefresh;
+    hasWallpaper = localUniPage && hasWallpaper;
     const key = Symbol.for("dev.xvsu.hutwatch.appearance");
     if (window[key]?.mode === mode && window[key].disableRefresh === disableRefresh &&
+        window[key].hasWallpaper === hasWallpaper &&
         window[key].style.isConnected) return;
     window[key]?.stop();
     if (!mode && !disableRefresh) return;
     if (!document.documentElement) {
-        document.addEventListener("DOMContentLoaded", () => hutAppearance(mode, disableRefresh), {once: true});
+        document.addEventListener("DOMContentLoaded", () => hutAppearance(mode, disableRefresh, hasWallpaper), {once: true});
         return;
     }
 
@@ -35,6 +37,19 @@ function hutAppearance(mode, disableRefresh = false) {
                 ${serviceRefresh}, ${serviceRefresh} > .data-page[data-v-27ce4d95],
                 ${serviceRefresh} .services-all, .main-box-service .top-box,
                 .dayTable:has(.calendar_body) { background-color: transparent !important }`;
+            if (hasWallpaper) {
+                const timetable = ".m-calendar[data-v-7df90d44]:has(.m-content[data-v-7df90d44] .dayTable)";
+                // Only the Messages shell and the day/week timetable layers cover the wallpaper.
+                style.textContent += `
+                    .news-contain[data-v-10806560],
+                    .news-contain[data-v-10806560] > .uni-navbar > .uni-navbar__content,
+                    .news-contain[data-v-10806560] :is(.news-bg, .news-content)[data-v-10806560],
+                    ${timetable}, ${timetable} .m-content[data-v-7df90d44],
+                    ${timetable} :is(.main-page, .data-page)[data-v-27ce4d95]:has(.dayTable),
+                    .bg[data-v-7df90d44]:has(+ .m-calendar[data-v-7df90d44] .m-content .dayTable) {
+                        background-color: transparent !important;
+                    }`;
+            }
         }
     }
     (document.head || document.documentElement).appendChild(style);
@@ -156,7 +171,7 @@ function hutAppearance(mode, disableRefresh = false) {
     observer.observe(document.documentElement, {
         subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style"]
     });
-    window[key] = {mode, disableRefresh, style, stop() {
+    window[key] = {mode, disableRefresh, hasWallpaper, style, stop() {
         observer.disconnect();
         cancelAnimationFrame(frame);
         gestureListeners.abort();

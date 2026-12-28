@@ -13,7 +13,7 @@ import java.lang.reflect.Method
 import java.util.WeakHashMap
 
 internal class HutWebAppearance(private val script: String) {
-    private data class Options(val mode: Int, val disableRefresh: Boolean)
+    private data class Options(val mode: Int, val disableRefresh: Boolean, val hasWallpaper: Boolean = false)
 
     private class Page {
         var background = Color.WHITE // WebView's default renderer background.
@@ -61,7 +61,7 @@ internal class HutWebAppearance(private val script: String) {
             layer == null -> 0
             layer.night -> 2
             else -> 1
-        }, disableRefresh))
+        }, disableRefresh, hasWallpaper = layer?.image != null))
         render(view, page, newDocument = false)
     }
 
@@ -81,7 +81,7 @@ internal class HutWebAppearance(private val script: String) {
         pages.remove(view)
     }
 
-    private fun javascript(options: Options) = "($script)(${options.mode},${options.disableRefresh})"
+    private fun javascript(options: Options) = "($script)(${options.mode},${options.disableRefresh},${options.hasWallpaper})"
 
     private fun configure(view: WebView, page: Page, options: Options) {
         if (options == page.options) return
